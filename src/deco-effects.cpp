@@ -2599,19 +2599,19 @@ void smoke_t::step_effect(const wf::scene::render_instruction_t& data, wf::geome
 
 void smoke_t::render_effect(const wf::scene::render_instruction_t& data, wf::geometry_t rectangle)
 {
-    OpenGL::render_transformed_texture(wf::gles_texture_t{texture}, rectangle,
-        wf::gles::render_target_orthographic_projection(data.target), glm::vec4{1},
-        OpenGL::TEXTURE_TRANSFORM_INVERT_Y | OpenGL::RENDER_FLAG_CACHED);
-
     data.pass->custom_gles_subpass(data.target, [&]
     {
+        OpenGL::render_transformed_texture(wf::gles_texture_t{texture}, rectangle,
+            wf::gles::render_target_orthographic_projection(data.target), glm::vec4{1},
+            OpenGL::TEXTURE_TRANSFORM_INVERT_Y | OpenGL::RENDER_FLAG_CACHED);
+
         wf::gles::for_each_scissor_rect(data.target, data.damage, [=] ()
         {
             OpenGL::draw_cached();
         });
-    });
 
-    OpenGL::clear_cached();
+        OpenGL::clear_cached();
+    });
 }
 
 void smoke_t::effect_updated()
