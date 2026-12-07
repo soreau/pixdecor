@@ -153,7 +153,7 @@ wf::geometry_t pixdecor_layout_t::create_left_buttons(int width, int radius)
     }
 
     return {
-        buttons.empty() ? 0 : (maximized ? 4 : border), maximized ? 4 : border + (radius * 2),
+        buttons.empty() ? 0 : (maximized ? 4 : border), maximized ? 0 : border + (radius * 2),
         total_width, (double)theme.get_title_height()
     };
 }
@@ -231,7 +231,7 @@ wf::geometry_t pixdecor_layout_t::create_right_buttons(int width, int radius)
     total_width -= button_x_offset;
 
     return {
-        button_geometry.x, maximized ? 4 : border + (radius * 2),
+        button_geometry.x, maximized ? 0 : border + (radius * 2),
         total_width, (double)theme.get_title_height()
     };
 }
@@ -369,7 +369,9 @@ wf::regionf_t pixdecor_layout_t::calculate_region() const
         double b = theme.get_input_size();
         if (maximized && (area->get_type() & DECORATION_AREA_MOVE_BIT))
         {
-            g = wf::expand_geometry_by_margins(g, wf::decoration_margins_t{b, b, b, b});
+            /* Down to the window's content, which starts below the border */
+            g = wf::expand_geometry_by_margins(g,
+                wf::decoration_margins_t{b, b, (double)theme.get_border_size(), b});
         }
 
         if (area->get_type() & DECORATION_AREA_RESIZE_BIT)
