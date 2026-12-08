@@ -153,7 +153,7 @@ wf::geometry_t pixdecor_layout_t::create_left_buttons(int width, int radius)
     }
 
     return {
-        buttons.empty() ? 0 : (maximized ? 4 : border), maximized ? 4 : border + (radius * 2),
+        buttons.empty() ? 0 : (maximized ? 4 : border), maximized ? 0 : border + (radius * 2),
         total_width, (double)theme.get_title_height()
     };
 }
@@ -231,7 +231,7 @@ wf::geometry_t pixdecor_layout_t::create_right_buttons(int width, int radius)
     total_width -= button_x_offset;
 
     return {
-        button_geometry.x, maximized ? 4 : border + (radius * 2),
+        button_geometry.x, maximized ? 0 : border + (radius * 2),
         total_width, (double)theme.get_title_height()
     };
 }
@@ -260,14 +260,17 @@ void pixdecor_layout_t::resize(int width, int height)
         this->layout_areas.push_back(std::make_unique<decoration_area_t>(
             DECORATION_AREA_MOVE, button_right_geometry_expanded));
 
-        /* Titlebar dragging area (for move) */
+        /* Titlebar dragging area (for move). It ends exactly where the window's
+         * content starts (title height + border + shadow); any taller and it
+         * covers the content's top row, which is then drawn in the title bar
+         * color and moves the window when clicked. */
         wf::geometry_t title_geometry = {
             border + button_left_geometry_expanded.x,
             maximized ? 0 : border / 2 + (radius * 2),
             /* Up to the button, but subtract the padding to the left of the
              * title and the padding between title and button */
             std::max<double>(1, button_right_geometry_expanded.x - border),
-            theme.get_title_height() + (maximized ? 0 : border / 2 + 1),
+            theme.get_title_height() + (maximized ? 0 : border / 2),
         };
         this->layout_areas.push_back(std::make_unique<decoration_area_t>(
             DECORATION_AREA_TITLE, title_geometry));
@@ -366,7 +369,9 @@ wf::regionf_t pixdecor_layout_t::calculate_region() const
         double b = theme.get_input_size();
         if (maximized && (area->get_type() & DECORATION_AREA_MOVE_BIT))
         {
-            g = wf::expand_geometry_by_margins(g, wf::decoration_margins_t{b, b, b, b});
+            /* Down to the window's content, which starts below the border */
+            g = wf::expand_geometry_by_margins(g,
+                wf::decoration_margins_t{b, b, (double)theme.get_border_size(), b});
         }
 
         if (area->get_type() & DECORATION_AREA_RESIZE_BIT)
