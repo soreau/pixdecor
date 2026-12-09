@@ -19,6 +19,7 @@
 #include <wayfire/bindings-repository.hpp>
 #include <wayfire/plugins/ipc/ipc-activator.hpp>
 #include "shade.hpp"
+#include "rounded-border.hpp"
 
 namespace wf
 {
@@ -176,6 +177,55 @@ class wayfire_pixdecor : public wf::plugin_interface_t
         }
     }
 
+    void ensure_rounded_border(wayfire_view view)
+    {
+        if (!view || !wf::toplevel_cast(view))
+        {
+            return;
+        }
+        auto tmgr = view->get_transformed_node();
+        if (ignore_views.matches(view))
+        {
+            if (tmgr->get_transformer(rounded_border_transformer_name))
+            {
+                tmgr->rem_transformer(rounded_border_transformer_name);
+            }
+            return;
+        }
+        if (!tmgr->get_transformer(rounded_border_transformer_name))
+        {
+            auto node = std::make_shared<pixdecor_rounded_border>(view);
+            tmgr->add_transformer(node, wf::TRANSFORMER_2D, rounded_border_transformer_name);
+        }
+    }
+
+    void remove_rounded_border_transformers()
+    {
+        for (auto& view : wf::get_core().get_all_views())
+        {
+            if (view->get_transformed_node()->get_transformer(rounded_border_transformer_name))
+            {
+                view->get_transformed_node()->rem_transformer(rounded_border_transformer_name);
+            }
+        }
+    }
+
+    wf::signal::connection_t<wf::view_mapped_signal> on_view_mapped_rb =
+        [=] (wf::view_mapped_signal *ev)
+    {
+        ensure_rounded_border(ev->view);
+    };
+
+    wf::signal::connection_t<wf::view_activated_state_signal> on_view_activated_rb =
+        [=] (wf::view_activated_state_signal *ev)
+    {
+        if (ev->view)
+        {
+            ev->view->damage();
+        }
+    };
+
+
     std::shared_ptr<pixdecor_shade> ensure_transformer(wayfire_view view, int titlebar_height)
     {
         auto tmgr = view->get_transformed_node();
@@ -290,7 +340,10 @@ class wayfire_pixdecor : public wf::plugin_interface_t
 
             {
                 wf::get_core().bindings->rem_binding(&shade_axis_cb);
-                remove_shade_transformers();
+                on_view_mapped_rb.disconnect();
+        on_view_activated_rb.disconnect();
+        remove_rounded_border_transformers();
+        remove_shade_transformers();
             }
         });
 
@@ -314,6 +367,8 @@ class wayfire_pixdecor : public wf::plugin_interface_t
             }
         });
 
+        wf::get_core().connect(&on_view_mapped_rb);
+        wf::get_core().connect(&on_view_activated_rb);
         for (auto& view : wf::get_core().get_all_views())
         {
             update_view_decoration(view);
@@ -323,6 +378,7 @@ class wayfire_pixdecor : public wf::plugin_interface_t
         {
             for (auto& view : wf::get_core().get_all_views())
             {
+                view->damage();
                 auto toplevel = wf::toplevel_cast(view);
                 if (!toplevel || !toplevel->toplevel()->get_data<simple_decorator_t>())
                 {
@@ -459,6 +515,7 @@ class wayfire_pixdecor : public wf::plugin_interface_t
         {
             for (auto& view : wf::get_core().get_all_views())
             {
+                view->damage();
                 auto toplevel = wf::toplevel_cast(view);
                 if (!toplevel || !toplevel->toplevel()->get_data<simple_decorator_t>())
                 {
@@ -744,6 +801,8 @@ class wayfire_pixdecor : public wf::plugin_interface_t
             {
                 remove_decoration(toplevel);
             }
+
+            ensure_rounded_border(view);
 
             wf::get_core().tx_manager->schedule_object(toplevel->toplevel());
         }
