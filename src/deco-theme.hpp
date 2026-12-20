@@ -60,8 +60,8 @@ class pixdecor_theme_t
      * Render the given text on a cairo_surface_t with the given size.
      * The caller is responsible for freeing the memory afterwards.
      */
-    cairo_surface_t *render_text(std::string text, int width, int height, int t_width, int border,
-        int right_buttons_width, int left_buttons_width, bool active);
+    cairo_surface_t *render_text(std::string text, double width, double height, int t_width, int border,
+        int right_buttons_width, int left_buttons_width, bool active, double output_scale);
 
     struct button_state_t
     {

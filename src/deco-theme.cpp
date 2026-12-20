@@ -4,6 +4,7 @@
 #include <map>
 #include <mutex>
 #include <stdlib.h>
+#include <cmath>
 
 namespace wf
 {
@@ -139,16 +140,30 @@ void pixdecor_theme_t::render_background(const wf::scene::render_instruction_t& 
     }
 }
 
+/* Keep drawing in logical coordinates while allocating enough output pixels. */
+static cairo_surface_t *create_scaled_surface(double logical_width, double logical_height, double output_scale)
+{
+    const int pixel_width  = std::ceil(logical_width * output_scale);
+    const int pixel_height = std::ceil(logical_height * output_scale);
+    auto surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, pixel_width, pixel_height);
+    if ((logical_width > 0) && (logical_height > 0))
+    {
+        cairo_surface_set_device_scale(surface,
+            double(pixel_width) / logical_width, double(pixel_height) / logical_height);
+    }
+
+    return surface;
+}
+
 /**
  * Render the given text on a cairo_surface_t with the given size.
  * The caller is responsible for freeing the memory afterwards.
  */
 cairo_surface_t*pixdecor_theme_t::render_text(std::string text,
-    int width, int height, int t_width, int border, int right_buttons_width, int left_buttons_width,
-    bool active)
+    double width, double height, int t_width, int border, int right_buttons_width, int left_buttons_width,
+    bool active, double output_scale)
 {
-    const auto format = CAIRO_FORMAT_ARGB32;
-    auto surface = cairo_image_surface_create(format, width, height);
+    auto surface = create_scaled_surface(width, height, output_scale);
 
     if (height == 0)
     {
@@ -197,7 +212,9 @@ cairo_surface_t*pixdecor_theme_t::render_text(std::string text,
     pango_layout_set_ellipsize(layout, PANGO_ELLIPSIZE_END);
     cairo_rectangle(cr, x, 0, text_width, height);
     cairo_clip(cr);
-    cairo_translate(cr, x, (height - h) / 2);
+    const double text_scale_y = cairo_image_surface_get_height(surface) / height;
+    const double text_y = std::floor((height - h) * text_scale_y / 2) / text_scale_y;
+    cairo_translate(cr, x, text_y);
     pango_cairo_show_layout(cr, layout);
     g_object_unref(layout);
     cairo_destroy(cr);

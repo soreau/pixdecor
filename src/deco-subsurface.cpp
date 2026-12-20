@@ -7,6 +7,7 @@
 #include "wayfire/toplevel.hpp"
 #include <memory>
 #include <optional>
+#include <cmath>
 #define GLM_FORCE_RADIANS
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -69,28 +70,28 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
         }
     };
 
-    void update_title(int width, int height, int t_width, int border, int right_buttons_width,
-        int left_buttons_width, double scale)
+    void update_title(double width, double height, int t_width, int border, int right_buttons_width,
+        int left_buttons_width, double output_scale)
     {
         if (auto view = _view.lock())
         {
-            int target_width  = width * scale;
-            int target_height = height * scale;
+            const int title_pixel_width  = std::ceil(width * output_scale);
+            const int title_pixel_height = std::ceil(height * output_scale);
 
             if ((t_width != title_texture.t_width) || (border != title_texture.border) ||
                 (right_buttons_width != title_texture.right_buttons_width) ||
                 (left_buttons_width != title_texture.left_buttons_width) ||
                 (int(title_text_align) != title_texture.title_text_align) ||
                 (view->get_title() != title_texture.current_text) ||
-                (target_width != title_texture.tex.get_size().width) ||
+                (title_pixel_width != title_texture.tex.get_size().width) ||
                 (std::string(title_font) != title_texture.title_font_string) ||
-                (target_height != title_texture.tex.get_size().height) ||
+                (title_pixel_height != title_texture.tex.get_size().height) ||
                 (view->activated != title_texture.rendered_for_activated_state))
             {
                 auto surface = theme.render_text(
                     view->get_title(),
-                    target_width, target_height, t_width, border, right_buttons_width, left_buttons_width,
-                    view->activated);
+                    width, height, t_width, border, right_buttons_width, left_buttons_width,
+                    view->activated, output_scale);
                 title_texture.tex = owned_texture_t{surface};
                 cairo_surface_destroy(surface);
                 title_texture.t_width = t_width;
