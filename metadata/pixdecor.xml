@@ -214,7 +214,7 @@
 			<_short>Buttons</_short>
 			<option name="button_layout" type="string">
 				<_short>Button Layout</_short>
-				<_long>The layout of the 'minimize', 'maximize' and 'close' buttons. Use a comma to separate button strings and a colon to denote the seperation between left and right buttons.</_long>
+				<_long>Arrange the minimize, maximize, close and icon items from left to right. Separate items with commas and use a colon to divide the left and right groups. Include icon to show the application icon.</_long>
 				<default>:minimize,maximize,close</default>
 			</option>
 			<option name="button_color" type="color">
