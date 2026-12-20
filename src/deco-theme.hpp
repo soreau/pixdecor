@@ -24,6 +24,7 @@ class pixdecor_theme_t
     wf::option_wrapper_t<bool> maximized_borders{"pixdecor/maximized_borders"};
     wf::option_wrapper_t<bool> maximized_shadows{"pixdecor/maximized_shadows"};
     wf::option_wrapper_t<int> title_text_align{"pixdecor/title_text_align"};
+
     /** Create a new theme with the default parameters */
     pixdecor_theme_t();
     ~pixdecor_theme_t();

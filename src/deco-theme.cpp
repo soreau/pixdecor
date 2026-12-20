@@ -30,12 +30,12 @@ wf::option_wrapper_t<double> button_line_thickness{"pixdecor/button_line_thickne
 /** Create a new theme with the default parameters */
 pixdecor_theme_t::pixdecor_theme_t() : font_description(nullptr, pango_font_description_free)
 {
-    // read initial colours
     update_colors();
 }
 
 pixdecor_theme_t::~pixdecor_theme_t()
 {}
+
 
 void pixdecor_theme_t::update_colors(void)
 {
@@ -172,6 +172,7 @@ cairo_surface_t*pixdecor_theme_t::render_text(std::string text,
     int padding = 10;
     int left    = left_buttons_width + border;
     int right   = right_buttons_width + border + padding;
+
     switch (int(title_text_align))
     {
       // left
@@ -194,6 +195,8 @@ cairo_surface_t*pixdecor_theme_t::render_text(std::string text,
     auto text_width = std::max(0, t_width - (x + right));
     pango_layout_set_width(layout, text_width * PANGO_SCALE);
     pango_layout_set_ellipsize(layout, PANGO_ELLIPSIZE_END);
+    cairo_rectangle(cr, x, 0, text_width, height);
+    cairo_clip(cr);
     cairo_translate(cr, x, (height - h) / 2);
     pango_cairo_show_layout(cr, layout);
     g_object_unref(layout);
