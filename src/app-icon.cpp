@@ -1,6 +1,7 @@
 #include "app-icon.hpp"
 #include <gio/gdesktopappinfo.h>
 #include <gtk/gtk.h>
+#include <cmath>
 
 namespace wf
 {
@@ -92,24 +93,25 @@ std::string get_desktop_icon_theme()
 }
 
 cairo_surface_t *load_application_icon(const std::string& app_id,
-    const std::string& theme_name)
+    const std::string& theme_name, double output_scale)
 {
     cairo_surface_t *surface = nullptr;
     /* A standalone theme avoids opening a display connection in the compositor. */
     auto theme = gtk_icon_theme_new();
     gtk_icon_theme_set_theme_name(theme, theme_name.c_str());
-    const int icon_size = 20;
+    const int icon_scale = std::ceil(output_scale);
+    const int icon_pixel_size = std::ceil(APP_ICON_SIZE * output_scale);
 
     auto load_icon = [&] (GIcon *icon) -> GdkPixbuf*
     {
         GInputStream *stream = nullptr;
         if (G_IS_LOADABLE_ICON(icon))
         {
-            stream = g_loadable_icon_load(G_LOADABLE_ICON(icon), icon_size,
+            stream = g_loadable_icon_load(G_LOADABLE_ICON(icon), icon_pixel_size,
                 nullptr, nullptr, nullptr);
         } else if (gtk_icon_theme_has_gicon(theme, icon))
         {
-            auto paintable = gtk_icon_theme_lookup_by_gicon(theme, icon, icon_size, 1,
+            auto paintable = gtk_icon_theme_lookup_by_gicon(theme, icon, APP_ICON_SIZE, icon_scale,
                 GTK_TEXT_DIR_NONE, GtkIconLookupFlags(0));
             if (paintable)
             {
@@ -129,7 +131,7 @@ cairo_surface_t *load_application_icon(const std::string& app_id,
         }
 
         auto pixbuf = gdk_pixbuf_new_from_stream_at_scale(stream,
-            icon_size, icon_size, true, nullptr, nullptr);
+            icon_pixel_size, icon_pixel_size, true, nullptr, nullptr);
         g_object_unref(stream);
         return pixbuf;
     };

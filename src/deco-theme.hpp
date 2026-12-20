@@ -84,7 +84,7 @@ class pixdecor_theme_t
      * @param state The button state.
      */
     std::unique_ptr<button_surfaces_t> get_button_surface(button_type_t button,
-        const button_state_t& state) const;
+        const button_state_t& state, double output_scale) const;
 
     void set_maximize(bool state);
 

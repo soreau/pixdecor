@@ -141,7 +141,8 @@ void pixdecor_theme_t::render_background(const wf::scene::render_instruction_t& 
 }
 
 /* Keep drawing in logical coordinates while allocating enough output pixels. */
-static cairo_surface_t *create_scaled_surface(double logical_width, double logical_height, double output_scale)
+static cairo_surface_t *create_scaled_surface(double logical_width, double logical_height,
+    double output_scale)
 {
     const int pixel_width  = std::ceil(logical_width * output_scale);
     const int pixel_height = std::ceil(logical_height * output_scale);
@@ -222,9 +223,10 @@ cairo_surface_t*pixdecor_theme_t::render_text(std::string text,
     return surface;
 }
 
-static cairo_surface_t *get_cairo_surface(button_type_t button, int w, int h, int border, float alpha)
+static cairo_surface_t *get_cairo_surface(button_type_t button, int w, int h, int border,
+    float alpha, double output_scale)
 {
-    auto surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, w, h);
+    auto surface = create_scaled_surface(w, h, output_scale);
 
     auto cr = cairo_create(surface);
     cairo_set_antialias(cr, CAIRO_ANTIALIAS_DEFAULT);
@@ -310,7 +312,7 @@ static bool create_button_surfaces(std::unique_ptr<button_surfaces_t>& button_su
 }
 
 std::unique_ptr<button_surfaces_t> pixdecor_theme_t::get_button_surface(button_type_t button,
-    const button_state_t& state) const
+    const button_state_t& state, double output_scale) const
 {
     std::unique_ptr<button_surfaces_t> button_surfaces = std::make_unique<button_surfaces_t>();
     bool normal_same_as_hover = false;
@@ -344,6 +346,14 @@ std::unique_ptr<button_surfaces_t> pixdecor_theme_t::get_button_surface(button_t
         break;
     }
 
+    // PNG dimensions are logical sizes; generated buttons use the requested size.
+    const bool loaded_normal = button_surfaces->normal &&
+        (cairo_surface_status(button_surfaces->normal) == CAIRO_STATUS_SUCCESS);
+    button_surfaces->logical_size = loaded_normal ?
+        wf::dimensions_t{cairo_image_surface_get_width(button_surfaces->normal),
+        cairo_image_surface_get_height(button_surfaces->normal)} :
+    wf::dimensions_t{int(state.width), int(state.height)};
+
     if (button_surfaces->normal && (cairo_surface_status(button_surfaces->normal) == CAIRO_STATUS_SUCCESS) &&
         button_surfaces->hovered &&
         (cairo_surface_status(button_surfaces->hovered) == CAIRO_STATUS_SUCCESS) &&
@@ -354,13 +364,14 @@ std::unique_ptr<button_surfaces_t> pixdecor_theme_t::get_button_surface(button_t
 
     if (!button_surfaces->normal || (cairo_surface_status(button_surfaces->normal) != CAIRO_STATUS_SUCCESS))
     {
-        button_surfaces->normal = get_cairo_surface(button, state.width, state.height, state.border, 1.0);
+        button_surfaces->normal = get_cairo_surface(button, state.width, state.height,
+            state.border, 1.0, output_scale);
     }
 
     if (normal_same_as_hover)
     {
-        button_surfaces->hovered = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, cairo_image_surface_get_width(
-            button_surfaces->normal), cairo_image_surface_get_height(button_surfaces->normal));
+        button_surfaces->hovered = create_scaled_surface(button_surfaces->logical_size.width,
+            button_surfaces->logical_size.height, output_scale);
         auto cr = cairo_create(button_surfaces->hovered);
         cairo_set_source_surface(cr, button_surfaces->normal, 0, 0);
         cairo_paint_with_alpha(cr, 0.25);
@@ -368,7 +379,8 @@ std::unique_ptr<button_surfaces_t> pixdecor_theme_t::get_button_surface(button_t
     } else if (!button_surfaces->hovered ||
                (cairo_surface_status(button_surfaces->hovered) != CAIRO_STATUS_SUCCESS))
     {
-        button_surfaces->hovered = get_cairo_surface(button, state.width, state.height, state.border, 0.25);
+        button_surfaces->hovered = get_cairo_surface(button, state.width, state.height,
+            state.border, 0.25, output_scale);
     }
 
     return button_surfaces;
