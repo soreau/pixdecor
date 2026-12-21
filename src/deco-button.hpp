@@ -29,6 +29,8 @@ struct button_surfaces_t
 {
     cairo_surface_t *normal;
     cairo_surface_t *hovered;
+    /** Logical button dimensions, independent of texture resolution. */
+    wf::dimensions_t logical_size;
 };
 
 class button_t
@@ -47,7 +49,7 @@ class button_t
      * Set the type of the button. This will affect the displayed icon and
      * potentially other appearance like colors.
      */
-    wf::dimensions_t set_button_type(button_type_t type);
+    wf::dimensions_t set_button_type(button_type_t type, double output_scale);
 
     /** @return The type of the button */
     button_type_t get_button_type() const;
@@ -100,7 +102,7 @@ class button_t
     /**
      * Redraw the button surface and store it as a texture
      */
-    wf::dimensions_t update_texture();
+    wf::dimensions_t update_texture(double output_scale);
 };
 }
 }

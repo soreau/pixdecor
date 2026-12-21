@@ -7,11 +7,14 @@
 #include "wayfire/toplevel.hpp"
 #include <memory>
 #include <optional>
+#include <cmath>
 #define GLM_FORCE_RADIANS
 #include <glm/gtc/matrix_transform.hpp>
 
 #include <wayfire/nonstd/wlroots.hpp>
 #include <wayfire/output.hpp>
+#include <wayfire/output-layout.hpp>
+#include <wayfire/nonstd/wlroots-full.hpp>
 #include <wayfire/opengl.hpp>
 #include <wayfire/core.hpp>
 #include <wayfire/signal-definitions.hpp>
@@ -69,28 +72,74 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
         }
     };
 
-    void update_title(int width, int height, int t_width, int border, int right_buttons_width,
-        int left_buttons_width, double scale)
+    // Textures follow the view's assigned output. Detached views use scale 1.
+    double compute_scale() const
     {
         if (auto view = _view.lock())
         {
-            int target_width  = width * scale;
-            int target_height = height * scale;
+            if (auto output = view->get_output())
+            {
+                return output->handle->scale;
+            }
+        }
+
+        return 1.0;
+    }
+
+    wf::signal::connection_t<wf::output_configuration_changed_signal> output_config_changed =
+        [this] (wf::output_configuration_changed_signal *ev)
+    {
+        if (ev->changed_fields & wf::OUTPUT_SCALE_CHANGE)
+        {
+            refresh_output_textures();
+        }
+    };
+
+    wf::signal::connection_t<wf::view_set_output_signal> output_set =
+        [this] (wf::view_set_output_signal *ev)
+    {
+        connect_output_configuration_signal(ev->view);
+        refresh_output_textures();
+    };
+
+    void connect_output_configuration_signal(wayfire_view view)
+    {
+        output_config_changed.disconnect();
+        if (auto output = view->get_output())
+        {
+            output->connect(&output_config_changed);
+        }
+    }
+
+    void refresh_output_textures()
+    {
+        // Reload the icon at its new resolution on the next damaged frame.
+        loaded_icon_app_id.reset();
+        recreate_frame();
+    }
+
+    void update_title(double width, double height, int t_width, int border, int right_buttons_width,
+        int left_buttons_width, double output_scale)
+    {
+        if (auto view = _view.lock())
+        {
+            const int title_pixel_width  = std::ceil(width * output_scale);
+            const int title_pixel_height = std::ceil(height * output_scale);
 
             if ((t_width != title_texture.t_width) || (border != title_texture.border) ||
                 (right_buttons_width != title_texture.right_buttons_width) ||
                 (left_buttons_width != title_texture.left_buttons_width) ||
                 (int(title_text_align) != title_texture.title_text_align) ||
                 (view->get_title() != title_texture.current_text) ||
-                (target_width != title_texture.tex.get_size().width) ||
+                (title_pixel_width != title_texture.tex.get_size().width) ||
                 (std::string(title_font) != title_texture.title_font_string) ||
-                (target_height != title_texture.tex.get_size().height) ||
+                (title_pixel_height != title_texture.tex.get_size().height) ||
                 (view->activated != title_texture.rendered_for_activated_state))
             {
                 auto surface = theme.render_text(
                     view->get_title(),
-                    target_width, target_height, t_width, border, right_buttons_width, left_buttons_width,
-                    view->activated);
+                    width, height, t_width, border, right_buttons_width, left_buttons_width,
+                    view->activated, output_scale);
                 title_texture.tex = owned_texture_t{surface};
                 cairo_surface_destroy(surface);
                 title_texture.t_width = t_width;
@@ -143,6 +192,8 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
         this->_view = view->weak_from_this();
         view->connect(&title_set);
         view->connect(&app_id_set);
+        view->connect(&output_set);
+        connect_output_configuration_signal(view);
 
         // make sure to hide frame if the view is fullscreen
         update_decoration_size();
@@ -171,7 +222,7 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
         int left_buttons_width)
     {
         update_title(geometry.width, geometry.height, t_width, border, right_buttons_width,
-            left_buttons_width, data.target.scale);
+            left_buttons_width, compute_scale());
 
         if (title_texture.tex.get_texture() != NULL)
         {
@@ -193,7 +244,7 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
                 // An unset ID also triggers the first lookup for windows with an empty app ID.
                 loaded_icon_app_id = app_id;
                 std::unique_ptr<cairo_surface_t, decltype(&cairo_surface_destroy)> surface{
-                    load_application_icon(app_id, get_desktop_icon_theme()),
+                    load_application_icon(app_id, get_desktop_icon_theme(), compute_scale()),
                     cairo_surface_destroy};
                 icon_texture = surface ? wf::owned_texture_t{surface.get()} : wf::owned_texture_t{};
             }
@@ -575,7 +626,7 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
         if (auto view = _view.lock())
         {
             auto size = wf::dimensions(view->get_pending_geometry());
-            layout.resize(size.width, size.height);
+            layout.resize(size.width, size.height, compute_scale());
             if (!view->toplevel()->current().fullscreen)
             {
                 cached_region = layout.calculate_region();
@@ -594,7 +645,7 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
             layout.set_maximize(maximized_shadows ? 0 : view->pending_tiled_edges());
             view->damage();
             size = dims;
-            layout.resize(size.width, size.height);
+            layout.resize(size.width, size.height, compute_scale());
             if (!view->toplevel()->current().fullscreen)
             {
                 this->cached_region = layout.calculate_region();

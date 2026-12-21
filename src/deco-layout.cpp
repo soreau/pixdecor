@@ -52,8 +52,7 @@ void decoration_area_t::set_geometry(wf::geometry_t g)
 
     if (this->type == DECORATION_AREA_BUTTON)
     {
-        this->button = std::make_unique<button_t>(this->button->theme,
-            std::bind(this->damage_callback, g));
+        this->button->damage_callback = std::bind(this->damage_callback, g);
     }
 }
 
@@ -111,7 +110,8 @@ static std::vector<std::optional<button_type_t>> parse_layout_items(std::string 
 }
 
 wf::geometry_t pixdecor_layout_t::create_layout_items(
-    const std::string& layout, double edge, double radius, bool on_right)
+    const std::string& layout, double edge, double radius,
+    bool on_right, double output_scale)
 {
     wf::option_wrapper_t<int> spacing{on_right ?
         "pixdecor/right_button_spacing" : "pixdecor/left_button_spacing"};
@@ -137,7 +137,7 @@ wf::geometry_t pixdecor_layout_t::create_layout_items(
         if (type)
         {
             area = std::make_unique<decoration_area_t>(geometry, damage_callback, theme);
-            auto dims = area->as_button().set_button_type(*type);
+            auto dims = area->as_button().set_button_type(*type, output_scale);
             geometry.width  = dims.width;
             geometry.height = dims.height;
         } else
@@ -157,7 +157,6 @@ wf::geometry_t pixdecor_layout_t::create_layout_items(
         if (type)
         {
             area->set_geometry(geometry);
-            area->as_button().set_button_type(*type);
         } else
         {
             area = std::make_unique<decoration_area_t>(DECORATION_AREA_ICON, geometry);
@@ -181,7 +180,7 @@ wf::geometry_t pixdecor_layout_t::create_layout_items(
 }
 
 /** Regenerate layout using the new size */
-void pixdecor_layout_t::resize(int width, int height)
+void pixdecor_layout_t::resize(int width, int height, double output_scale)
 {
     wf::option_wrapper_t<int> shadow_radius{"pixdecor/shadow_radius"};
     wf::option_wrapper_t<std::string> overlay_engine{"pixdecor/overlay_engine"};
@@ -200,11 +199,11 @@ void pixdecor_layout_t::resize(int width, int height)
         const auto first_colon   = layout.find(':');
         const auto last_colon    = layout.rfind(':');
         auto button_left_geometry_expanded = create_layout_items(
-            layout.substr(0, first_colon), radius * 2, radius, false);
+            layout.substr(0, first_colon), radius * 2, radius, false, output_scale);
         const auto left_items_end = layout_areas.size();
         auto button_right_geometry_expanded = create_layout_items(
             last_colon == std::string::npos ? layout : layout.substr(last_colon + 1),
-            width - radius * 2, radius, true);
+            width - radius * 2, radius, true, output_scale);
         title_left_edge  = 0;
         title_right_edge = width;
         for (size_t i = 0; i < layout_areas.size(); ++i)

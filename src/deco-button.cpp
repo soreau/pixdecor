@@ -15,11 +15,11 @@ button_t::button_t(pixdecor_theme_t& t, std::function<void()> damage) :
     theme(t), damage_callback(damage)
 {}
 
-wf::dimensions_t button_t::set_button_type(button_type_t type)
+wf::dimensions_t button_t::set_button_type(button_type_t type, double output_scale)
 {
     this->type = type;
     this->hover.animate(NORMAL, NORMAL);
-    auto size = update_texture();
+    auto size = update_texture(output_scale);
     add_idle_damage();
 
     return size;
@@ -89,7 +89,7 @@ void button_t::render(const wf::scene::render_instruction_t& data, wf::geometry_
         1.0f - hover);
 }
 
-wf::dimensions_t button_t::update_texture()
+wf::dimensions_t button_t::update_texture(double output_scale)
 {
     pixdecor_theme_t::button_state_t state = {
         .width  = 1.0 * (theme.get_font_height_px() >= LARGE_ICON_THRESHOLD ? 26 : 18),
@@ -97,11 +97,8 @@ wf::dimensions_t button_t::update_texture()
         .border = 1.0,
     };
 
-    auto surfaces = theme.get_button_surface(type, state);
-    wf::dimensions_t size_normal{cairo_image_surface_get_width(surfaces->normal),
-        cairo_image_surface_get_height(surfaces->normal)};
-    // wf::dimensions_t size_hovered{cairo_image_surface_get_width(surfaces->hovered),
-    // cairo_image_surface_get_height(surfaces->hovered)};
+    auto surfaces = theme.get_button_surface(type, state, output_scale);
+    const auto size_normal = surfaces->logical_size;
 
     wf::gles::run_in_context([&]
     {

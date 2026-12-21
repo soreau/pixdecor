@@ -114,7 +114,7 @@ class pixdecor_layout_t
     ~pixdecor_layout_t();
 
     /** Regenerate layout using the new size */
-    void resize(int width, int height);
+    void resize(int width, int height, double output_scale);
 
     /**
      * @return The decoration areas which need to be rendered, in top to bottom
@@ -189,7 +189,7 @@ class pixdecor_layout_t
 
     /** Create the items on one side of the titlebar and return their total geometry. */
     wf::geometry_t create_layout_items(const std::string& layout, double edge, double radius,
-        bool on_right);
+        bool on_right, double output_scale);
 
     /** Calculate resize edges based on @current_input */
     uint32_t calculate_resize_edges() const;
