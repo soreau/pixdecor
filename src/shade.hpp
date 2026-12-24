@@ -161,7 +161,7 @@ class pixdecor_shade : public wf::scene::view_2d_transformer_t
             if (deco)
             {
                 /* SSD */
-                deco->get_margins(toplevel->toplevel()->pending());
+                deco->update_shadow_margins();
             } else
             {
                 /* CSD */
@@ -278,7 +278,7 @@ class pixdecor_shade : public wf::scene::view_2d_transformer_t
     {
         if (deco)
         {
-            return deco->shadow_thickness;
+            return deco->get_shadow_thickness();
         } else
         {
             if (auto toplevel = wf::toplevel_cast(view))

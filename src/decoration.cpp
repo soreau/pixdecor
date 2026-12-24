@@ -74,9 +74,26 @@ class wayfire_pixdecor : public wf::plugin_interface_t
 
     wf::axis_callback shade_axis_cb;
 
+    wf::signal::connection_t<wf::txn::transaction_applied_signal> on_tx_applied =
+        [] (wf::txn::transaction_applied_signal *ev)
+    {
+        for (const auto& obj : ev->self->get_objects())
+        {
+            if (auto toplevel = std::dynamic_pointer_cast<wf::toplevel_t>(obj))
+            {
+                if (auto deco = toplevel->get_data<simple_decorator_t>())
+                {
+                    deco->update_decoration_size();
+                }
+            }
+        }
+    };
+
     wf::signal::connection_t<wf::txn::new_transaction_signal> on_new_tx =
         [=] (wf::txn::new_transaction_signal *ev)
     {
+        // Keep the old decoration until the window's new margins and geometry take effect.
+        ev->tx->connect(&on_tx_applied);
         // For each transaction, we need to consider what happens with participating views
         for (const auto& obj : ev->tx->get_objects())
         {
@@ -86,7 +103,6 @@ class wayfire_pixdecor : public wf::plugin_interface_t
                 // In that case, we should just set the correct margins
                 if (auto deco = toplevel->get_data<simple_decorator_t>())
                 {
-                    deco->update_decoration_size();
                     toplevel->pending().margins = deco->get_margins(toplevel->pending());
                     continue;
                 }
@@ -103,11 +119,6 @@ class wayfire_pixdecor : public wf::plugin_interface_t
                 wf::dassert(view != nullptr, "Mapping a toplevel means there must be a corresponding view!");
                 if (should_decorate_view(view))
                 {
-                    if (auto deco = toplevel->get_data<simple_decorator_t>())
-                    {
-                        deco->update_decoration_size();
-                    }
-
                     adjust_new_decorations(view);
                 }
             }
@@ -535,6 +546,7 @@ class wayfire_pixdecor : public wf::plugin_interface_t
         on_output_removed.disconnect();
         on_decoration_state_changed.disconnect();
         on_new_tx.disconnect();
+        on_tx_applied.disconnect();
         on_app_id_changed.disconnect();
         on_title_changed.disconnect();
 

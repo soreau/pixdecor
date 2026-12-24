@@ -10,6 +10,7 @@
 #include <cmath>
 #include <optional>
 #include <sstream>
+#include <utility>
 
 namespace wf
 {
@@ -179,9 +180,15 @@ wf::geometry_t pixdecor_layout_t::create_layout_items(
     };
 }
 
-/** Regenerate layout using the new size */
-void pixdecor_layout_t::resize(int width, int height, double output_scale)
+/** Regenerate layout using the new size, output scale, and resize handle availability */
+void pixdecor_layout_t::resize(int width, int height, double output_scale, bool allow_resize)
 {
+    this->allow_resize = allow_resize;
+    if (!allow_resize)
+    {
+        grabbed_resize_edges = 0;
+    }
+
     wf::option_wrapper_t<int> shadow_radius{"pixdecor/shadow_radius"};
     wf::option_wrapper_t<std::string> overlay_engine{"pixdecor/overlay_engine"};
     wf::option_wrapper_t<bool> maximized_borders{"pixdecor/maximized_borders"};
@@ -248,7 +255,8 @@ void pixdecor_layout_t::resize(int width, int height, double output_scale)
     border = MIN_RESIZE_HANDLE_SIZE - theme.get_input_size();
     auto inverse_border = MIN_RESIZE_HANDLE_SIZE - theme.get_border_size();
 
-    if (!maximized || maximized_borders)
+    // Border geometry also determines the region that gets drawn.
+    if (allow_resize || !maximized || maximized_borders)
     {
         double w = width;
         double h = height;
@@ -382,6 +390,21 @@ void pixdecor_layout_t::unset_hover(wf::point_t position)
 pixdecor_layout_t::action_response_t pixdecor_layout_t::handle_motion(
     int x, int y)
 {
+    if (grabbed_resize_edges)
+    {
+        current_input = {x, y};
+        const bool resize_width = (grabbed_resize_edges & (WLR_EDGE_LEFT | WLR_EDGE_RIGHT)) &&
+            (x != grab_origin.x);
+        const bool resize_height = (grabbed_resize_edges & (WLR_EDGE_TOP | WLR_EDGE_BOTTOM)) &&
+            (y != grab_origin.y);
+        if (resize_width || resize_height)
+        {
+            return {DECORATION_ACTION_RESIZE, std::exchange(grabbed_resize_edges, 0)};
+        }
+
+        return {DECORATION_ACTION_NONE, 0};
+    }
+
     auto previous_area = find_area_at(current_input);
     auto current_area  = find_area_at({x, y});
 
@@ -419,7 +442,7 @@ pixdecor_layout_t::action_response_t pixdecor_layout_t::handle_motion(
  *  event.
  * */
 pixdecor_layout_t::action_response_t pixdecor_layout_t::handle_press_event(uint32_t button,
-    bool pressed)
+    bool pressed, bool defer_resize)
 {
     if (button == BTN_RIGHT)
     {
@@ -463,7 +486,15 @@ pixdecor_layout_t::action_response_t pixdecor_layout_t::handle_press_event(uint3
 
         if (area && (area->get_type() & DECORATION_AREA_RESIZE_BIT))
         {
-            return {DECORATION_ACTION_RESIZE, calculate_resize_edges()};
+            const auto edges = calculate_resize_edges();
+            if (!defer_resize)
+            {
+                return {DECORATION_ACTION_RESIZE, edges};
+            }
+
+            grab_origin = current_input;
+            grabbed_resize_edges = edges;
+            return {DECORATION_ACTION_NONE, 0};
         }
 
         if (area && (area->get_type() == DECORATION_AREA_BUTTON))
@@ -473,6 +504,13 @@ pixdecor_layout_t::action_response_t pixdecor_layout_t::handle_press_event(uint3
 
         is_grabbed  = true;
         grab_origin = current_input;
+    }
+
+    if (!pressed && grabbed_resize_edges)
+    {
+        grabbed_resize_edges = 0;
+        update_cursor();
+        return {DECORATION_ACTION_NONE, 0};
     }
 
     if (!pressed && double_click_at_release)
@@ -543,8 +581,14 @@ nonstd::observer_ptr<decoration_area_t> pixdecor_layout_t::find_area_at(
 
         if (area->get_type() & DECORATION_AREA_RESIZE_BIT)
         {
+            if (!allow_resize)
+            {
+                continue;
+            }
+
             g.width  = g.width ?: 1;
             g.height = g.height ?: 1;
+
             if (b <= MIN_RESIZE_HANDLE_SIZE)
             {
                 g = wf::expand_geometry_by_margins(g, wf::decoration_margins_t{b, b, b, b});
@@ -596,6 +640,11 @@ nonstd::observer_ptr<decoration_area_t> pixdecor_layout_t::find_area_at(
 /** Calculate resize edges based on @current_input */
 uint32_t pixdecor_layout_t::calculate_resize_edges() const
 {
+    if (!allow_resize)
+    {
+        return 0;
+    }
+
     wf::option_wrapper_t<int> shadow_radius{"pixdecor/shadow_radius"};
     wf::option_wrapper_t<std::string> overlay_engine{"pixdecor/overlay_engine"};
     int radius     = (std::string(overlay_engine) == "rounded_corners") ? int(shadow_radius) : 0;
@@ -657,6 +706,7 @@ void pixdecor_layout_t::set_maximize(bool state)
 
 void pixdecor_layout_t::handle_focus_lost()
 {
+    grabbed_resize_edges = 0;
     if (is_grabbed)
     {
         this->is_grabbed = false;

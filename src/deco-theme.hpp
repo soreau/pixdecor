@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include <wayfire/render-manager.hpp>
 #include "deco-button.hpp"
 #include "deco-effects.hpp"
@@ -33,8 +34,10 @@ class pixdecor_theme_t
     int get_font_height_px();
     /** @return The available height for displaying the title */
     int get_title_height();
+    int get_title_height(uint32_t tiled_edges);
     /** @return The available border for rendering */
     int get_border_size() const;
+    int get_border_size(uint32_t tiled_edges) const;
     /** @return The available border for resizing */
     int get_input_size() const;
     /** @return The decoration color */
@@ -86,7 +89,7 @@ class pixdecor_theme_t
     std::unique_ptr<button_surfaces_t> get_button_surface(button_type_t button,
         const button_state_t& state, double output_scale) const;
 
-    void set_maximize(bool state);
+    void set_tiled_edges(uint32_t edges);
 
   private:
 
@@ -94,7 +97,7 @@ class pixdecor_theme_t
     wf::color_t bg;
     wf::color_t fg_text;
     wf::color_t bg_text;
-    bool maximized;
+    uint32_t tiled_edges = 0;
     std::unique_ptr<PangoFontDescription, decltype(&pango_font_description_free)> font_description;
 };
 }
