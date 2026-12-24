@@ -414,6 +414,11 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
         void schedule_instructions(std::vector<wf::scene::render_instruction_t>& instructions,
             const wf::render_target_t& target, wf::regionf_t& damage) override
         {
+            if (auto view = self->_view.lock();!view || !view->toplevel()->current().mapped)
+            {
+                return;
+            }
+
             auto our_region = self->cached_region + wf::pointf_t{self->get_offset()};
             wf::regionf_t our_damage = damage & our_region;
             if (!our_damage.empty())
@@ -633,8 +638,14 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
     {
         if (auto view = _view.lock())
         {
-            const auto& state   = view->toplevel()->current();
-            const bool visible  = state.mapped && !state.fullscreen;
+            const auto& state = view->toplevel()->current();
+            if (!state.mapped)
+            {
+                layout.handle_focus_lost();
+                return;
+            }
+
+            const bool visible  = !state.fullscreen;
             const auto new_size = visible ? wf::dimensions(state.geometry) : wf::dimensions_t{0, 0};
             const int shadow    = get_shadow_radius(state);
             if (!frame_dirty && (size.width == new_size.width) && (size.height == new_size.height) &&
@@ -685,9 +696,12 @@ simple_decorator_t::simple_decorator_t(wayfire_toplevel_view view)
 
     view->connect(&on_view_activated);
 
-    on_view_activated = [this] (auto)
+    on_view_activated = [=] (auto)
     {
-        wf::scene::damage_node(deco, deco->get_bounding_box());
+        if (view->toplevel()->current().mapped)
+        {
+            wf::scene::damage_node(deco, deco->get_bounding_box());
+        }
     };
 }
 
