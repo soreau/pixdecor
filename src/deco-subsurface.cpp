@@ -633,8 +633,14 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
     {
         if (auto view = _view.lock())
         {
-            const auto& state   = view->toplevel()->current();
-            const bool visible  = state.mapped && !state.fullscreen;
+            const auto& state = view->toplevel()->current();
+            if (!state.mapped)
+            {
+                layout.handle_focus_lost();
+                return;
+            }
+
+            const bool visible  = !state.fullscreen;
             const auto new_size = visible ? wf::dimensions(state.geometry) : wf::dimensions_t{0, 0};
             const int shadow    = get_shadow_radius(state);
             if (!frame_dirty && (size.width == new_size.width) && (size.height == new_size.height) &&
