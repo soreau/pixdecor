@@ -50,6 +50,12 @@ wf::option_wrapper_t<bool> maximized_borders{"pixdecor/maximized_borders"};
 wf::option_wrapper_t<bool> maximized_shadows{"pixdecor/maximized_shadows"};
 wf::option_wrapper_t<int> title_text_align{"pixdecor/title_text_align"};
 
+static int get_shadow_radius(const wf::toplevel_state_t& state)
+{
+    return !state.fullscreen && (std::string(overlay_engine) == "rounded_corners") &&
+           (!state.tiled_edges || maximized_shadows) ? int(shadow_radius) : 0;
+}
+
 class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_interaction_t,
     public wf::touch_interaction_t
 {
@@ -175,10 +181,13 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
     pixdecor_layout_t layout;
     wf::regionf_t cached_region;
 
-    wf::dimensions_t size;
+    wf::dimensions_t size = {0, 0};
 
-    int current_thickness;
-    int current_titlebar;
+    int current_thickness = 0;
+    int current_titlebar  = 0;
+    int current_shadow_radius    = 0;
+    uint32_t current_tiled_edges = 0;
+    bool frame_dirty = true;
     wf::pointf_t current_cursor_position;
 
     simple_decoration_node_t(wayfire_toplevel_view view) :
@@ -195,9 +204,6 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
         view->connect(&output_set);
         connect_output_configuration_signal(view);
 
-        // make sure to hide frame if the view is fullscreen
-        update_decoration_size();
-
         current_cursor_position.x = current_cursor_position.y = FLT_MIN;
     }
 
@@ -208,13 +214,6 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
 
     wf::point_t get_offset()
     {
-        auto view = _view.lock();
-        if (view && (view->pending_tiled_edges() == wf::TILED_EDGES_ALL) &&
-            !maximized_borders && !maximized_shadows)
-        {
-            return {0, -current_titlebar};
-        }
-
         return {-current_thickness, -current_titlebar};
     }
 
@@ -276,7 +275,7 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
         if (auto view = _view.lock())
         {
             activated = view->activated;
-            maximized = view->pending_tiled_edges();
+            maximized = current_tiled_edges != 0;
         }
 
         auto renderables = layout.get_renderable_areas();
@@ -319,8 +318,7 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
             }
 
             /* Draw title & buttons */
-            auto title_border = border + ((std::string(overlay_engine) == "rounded_corners" &&
-                (!maximized || maximized_shadows)) ? int(shadow_radius) * 2 : 0);
+            auto title_border = border + current_shadow_radius * 2;
             for (auto item : renderables)
             {
                 if (item->get_type() == DECORATION_AREA_TITLE)
@@ -355,21 +353,19 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
 
     std::optional<wf::scene::input_node_t> find_node_at(const wf::pointf_t& at) override
     {
-        bool maximized = false;
         if (auto view = _view.lock())
         {
-            maximized = view->pending_tiled_edges();
-        }
+            const auto& state = view->toplevel()->current();
+            if (!state.mapped || state.fullscreen)
+            {
+                return {};
+            }
 
-        double border = theme.get_border_size();
-        double r =
-            (std::string(overlay_engine) == "rounded_corners" &&
-                (!maximized || (maximized && maximized_shadows))) ? int(shadow_radius) * 2 : 0;
-        r -= MIN_RESIZE_HANDLE_SIZE - std::min((int)border, MIN_RESIZE_HANDLE_SIZE);
-        wf::pointf_t local = at - wf::pointf_t{get_offset()};
-        if (auto view = _view.lock())
-        {
-            wf::geometry_t g = view->get_geometry();
+            const int border = theme.get_border_size();
+            const double r   = current_shadow_radius * 2 -
+                (MIN_RESIZE_HANDLE_SIZE - std::min(border, MIN_RESIZE_HANDLE_SIZE));
+            const auto local = at - wf::pointf_t{get_offset()};
+            auto g = state.geometry;
             g.x = g.y = 0;
             g   = wf::expand_geometry_by_margins(g, wf::decoration_margins_t{-r, -r, -r, -r});
             wf::regionf_t deco_region{g};
@@ -435,11 +431,9 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
             auto offset = self->get_offset();
             wf::geometry_t rectangle = wf::construct_box(wf::pointf_t{offset}, self->size);
             bool activated = false;
-            bool maximized = false;
             if (auto view = self->_view.lock())
             {
                 activated = view->activated;
-                maximized = maximized_shadows ? false : view->pending_tiled_edges();
             }
 
             if ((std::string(effect_type) != "none") || (std::string(overlay_engine) != "none"))
@@ -448,7 +442,7 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
                     self->current_cursor_position, self->theme.get_decor_color(activated),
                     self->theme.get_shadow_color(activated), effect_color,
                     self->theme.get_title_height(), self->theme.get_border_size(),
-                    (std::string(overlay_engine) == "rounded_corners" && !maximized) ? shadow_radius : 0);
+                    self->current_shadow_radius);
             }
 
             self->render_region(data, offset);
@@ -488,7 +482,12 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
 
     void handle_pointer_button(const wlr_pointer_button_event& ev) override
     {
-        handle_action(layout.handle_press_event(ev.button, ev.state == WL_POINTER_BUTTON_STATE_PRESSED));
+        if (auto view = _view.lock())
+        {
+            const bool defer_resize = view->toplevel()->current().tiled_edges != 0;
+            handle_action(layout.handle_press_event(ev.button,
+                ev.state == WL_POINTER_BUTTON_STATE_PRESSED, defer_resize));
+        }
     }
 
     void handle_pointer_axis(const wlr_pointer_axis_event& ev) override
@@ -623,38 +622,10 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
 
     void recreate_frame()
     {
-        update_decoration_size();
+        frame_dirty = true;
         if (auto view = _view.lock())
         {
-            auto size = wf::dimensions(view->get_pending_geometry());
-            const bool allow_resize = view->toplevel()->current().tiled_edges != wf::TILED_EDGES_ALL;
-            layout.resize(size.width, size.height, compute_scale(), allow_resize);
-            if (!view->toplevel()->current().fullscreen)
-            {
-                cached_region = layout.calculate_region();
-            }
-
-            view->damage();
             wf::get_core().tx_manager->schedule_object(view->toplevel());
-        }
-    }
-
-    void resize(wf::dimensions_t dims)
-    {
-        if (auto view = _view.lock())
-        {
-            theme.set_tiled_edges(view->pending_tiled_edges());
-            layout.set_maximize(maximized_shadows ? 0 : view->pending_tiled_edges());
-            view->damage();
-            size = dims;
-            const bool allow_resize = view->toplevel()->current().tiled_edges != wf::TILED_EDGES_ALL;
-            layout.resize(size.width, size.height, compute_scale(), allow_resize);
-            if (!view->toplevel()->current().fullscreen)
-            {
-                this->cached_region = layout.calculate_region();
-            }
-
-            view->damage();
         }
     }
 
@@ -662,41 +633,45 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
     {
         if (auto view = _view.lock())
         {
-            view->damage();
-            const auto& state = view->toplevel()->pending();
-            if (state.fullscreen)
+            const auto& state   = view->toplevel()->current();
+            const bool visible  = state.mapped && !state.fullscreen;
+            const auto new_size = visible ? wf::dimensions(state.geometry) : wf::dimensions_t{0, 0};
+            const int shadow    = get_shadow_radius(state);
+            if (!frame_dirty && (size.width == new_size.width) && (size.height == new_size.height) &&
+                (current_thickness == state.margins.left) && (current_titlebar == state.margins.top) &&
+                (current_shadow_radius == shadow) && (current_tiled_edges == state.tiled_edges))
             {
-                current_thickness = 0;
-                current_titlebar  = 0;
-                this->cached_region.clear();
-            } else
-            {
-                const bool maximized   = state.tiled_edges != 0;
-                const bool fully_tiled =
-                    state.tiled_edges == wf::TILED_EDGES_ALL;
-
-                theme.set_tiled_edges(state.tiled_edges);
-                int shadow_thickness = std::string(overlay_engine) == "rounded_corners" &&
-                    (!maximized || (maximized && maximized_shadows)) ?
-                    int(shadow_radius) * 2 : 0;
-
-                current_thickness = theme.get_border_size() + shadow_thickness;
-                current_titlebar  = theme.get_title_height() +
-                    ((fully_tiled && ((std::string(titlebar_opt) == "never" ||
-                        (std::string(titlebar_opt) == "maximized" && !maximized) ||
-                        (std::string(titlebar_opt) == "windowed" && maximized)) &&
-                        (std::string(titlebar_opt) != "always")) && !maximized_borders &&
-                        !maximized_shadows) ? 0 : current_thickness);
-                this->cached_region = layout.calculate_region();
+                return;
             }
 
-            if (auto tr =
-                    view->get_transformed_node()->get_transformer<pixdecor_shade>(
-                        shade_transformer_name))
+            view->damage();
+            frame_dirty = false;
+            size = new_size;
+            current_thickness = int(state.margins.left);
+            current_titlebar  = int(state.margins.top);
+            current_shadow_radius = shadow;
+            current_tiled_edges   = state.tiled_edges;
+
+            if (visible)
+            {
+                theme.set_tiled_edges(state.tiled_edges);
+                layout.set_maximize(state.tiled_edges && !maximized_shadows);
+                const bool allow_resize = state.tiled_edges != wf::TILED_EDGES_ALL;
+                layout.resize(size.width, size.height, compute_scale(), allow_resize);
+                cached_region = layout.calculate_region();
+            } else
+            {
+                cached_region.clear();
+                layout.handle_focus_lost();
+            }
+
+            if (auto tr = view->get_transformed_node()->get_transformer<pixdecor_shade>(
+                shade_transformer_name))
             {
                 tr->set_titlebar_height(current_titlebar);
             }
 
+            wf::scene::update(shared_from_this(), wf::scene::update_flag::GEOMETRY);
             view->damage();
         }
     }
@@ -705,46 +680,14 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
 simple_decorator_t::simple_decorator_t(wayfire_toplevel_view view)
 {
     this->view = view;
-    this->shadow_thickness = 0;
     deco = std::make_shared<simple_decoration_node_t>(view);
-    deco->resize(wf::dimensions(view->get_pending_geometry()));
     wf::scene::add_back(view->get_surface_root_node(), deco);
 
     view->connect(&on_view_activated);
-    view->connect(&on_view_geometry_changed);
-    view->connect(&on_view_fullscreen);
-    view->connect(&on_view_tiled);
-    view->connect(&on_view_mapped);
 
     on_view_activated = [this] (auto)
     {
         wf::scene::damage_node(deco, deco->get_bounding_box());
-    };
-
-    on_view_geometry_changed = [this] (auto)
-    {
-        deco->resize(wf::dimensions(this->view->get_geometry()));
-        wf::get_core().tx_manager->schedule_object(this->view->toplevel());
-    };
-
-    on_view_tiled = [this] (auto)
-    {
-        deco->resize(wf::dimensions(this->view->get_geometry()));
-        wf::get_core().tx_manager->schedule_object(this->view->toplevel());
-    };
-
-    on_view_fullscreen = [this] (auto)
-    {
-        if (!this->view->toplevel()->pending().fullscreen)
-        {
-            deco->resize(wf::dimensions(this->view->get_geometry()));
-            wf::get_core().tx_manager->schedule_object(this->view->toplevel());
-        }
-    };
-
-    on_view_mapped = [this] (auto)
-    {
-        deco->resize(wf::dimensions(this->view->get_geometry()));
     };
 }
 
@@ -759,6 +702,11 @@ int simple_decorator_t::get_titlebar_height()
     return deco->current_titlebar;
 }
 
+int simple_decorator_t::get_shadow_thickness() const
+{
+    return deco->current_shadow_radius * 2;
+}
+
 void simple_decorator_t::recreate_frame()
 {
     deco->recreate_frame();
@@ -767,6 +715,7 @@ void simple_decorator_t::recreate_frame()
 void simple_decorator_t::update_decoration_size()
 {
     deco->update_decoration_size();
+    update_shadow_margins();
 }
 
 void simple_decorator_t::update_colors()
@@ -790,14 +739,10 @@ wf::decoration_margins_t simple_decorator_t::get_margins(const wf::toplevel_stat
     const bool fully_tiled =
         state.tiled_edges == wf::TILED_EDGES_ALL;
 
-    deco->theme.set_tiled_edges(state.tiled_edges);
+    const int shadow_thickness = get_shadow_radius(state) * 2;
 
-    this->shadow_thickness = std::string(overlay_engine) == "rounded_corners" &&
-        (!state.tiled_edges || (state.tiled_edges && maximized_shadows)) ?
-        int(shadow_radius) * 2 : 0;
-
-    double thickness = deco->theme.get_border_size() + this->shadow_thickness;
-    double titlebar  = deco->theme.get_title_height() +
+    double thickness = deco->theme.get_border_size(state.tiled_edges) + shadow_thickness;
+    double titlebar  = deco->theme.get_title_height(state.tiled_edges) +
         ((fully_tiled && ((std::string(titlebar_opt) == "never" ||
             (std::string(titlebar_opt) == "maximized" && !maximized) ||
             (std::string(titlebar_opt) == "windowed" && maximized)) &&
@@ -821,30 +766,6 @@ wf::decoration_margins_t simple_decorator_t::get_margins(const wf::toplevel_stat
         }
     }
 
-    double shade_progress = 0.0;
-    if (auto tr =
-            view->get_transformed_node()->get_transformer<pixdecor_shade>(
-                shade_transformer_name))
-    {
-        tr->set_titlebar_height(titlebar);
-        shade_progress = tr->progression.shade;
-    }
-
-    if (view->has_data(custom_data_name))
-    {
-        view->get_data<wf_shadow_margin_t>(custom_data_name)->set_margins(
-            {(double)shadow_thickness, (double)shadow_thickness, (double)shadow_thickness,
-                double(shadow_thickness +
-                    (view->get_geometry().height - shadow_thickness - titlebar) * shade_progress)});
-    } else
-    {
-        view->store_data(std::make_unique<wf_shadow_margin_t>(), custom_data_name);
-        view->get_data<wf_shadow_margin_t>(custom_data_name)->set_margins(
-            {(double)shadow_thickness, (double)shadow_thickness, (double)shadow_thickness,
-                double(shadow_thickness +
-                    (view->get_geometry().height - shadow_thickness - titlebar) * shade_progress)});
-    }
-
     return wf::decoration_margins_t{
         .left   = thickness,
         .right  = thickness,
@@ -853,10 +774,31 @@ wf::decoration_margins_t simple_decorator_t::get_margins(const wf::toplevel_stat
     };
 }
 
+void simple_decorator_t::update_shadow_margins()
+{
+    const auto& state     = view->toplevel()->current();
+    const double shadow   = get_shadow_thickness();
+    double shade_progress = 0.0;
+    if (auto tr = view->get_transformed_node()->get_transformer<pixdecor_shade>(
+        shade_transformer_name))
+    {
+        shade_progress = tr->progression.shade;
+    }
+
+    if (!view->has_data(custom_data_name))
+    {
+        view->store_data(std::make_unique<wf_shadow_margin_t>(), custom_data_name);
+    }
+
+    view->get_data<wf_shadow_margin_t>(custom_data_name)->set_margins(
+        {shadow, shadow, shadow, shadow +
+            (state.geometry.height - shadow - deco->current_titlebar) * shade_progress});
+}
+
 void simple_decorator_t::update_animation()
 {
-    auto margins = get_margins(view->toplevel()->current());
-    auto bbox    = deco->get_bounding_box();
+    const auto& margins = view->toplevel()->current().margins;
+    const auto bbox     = deco->get_bounding_box();
 
     wf::regionf_t region;
     region |= wf::geometry_t{bbox.x, bbox.y, bbox.width, margins.top};

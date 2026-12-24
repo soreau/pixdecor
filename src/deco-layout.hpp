@@ -147,10 +147,12 @@ class pixdecor_layout_t
      * Handle press or release event.
      * @param pressed Whether the event is a press(true) or release(false)
      *  event.
+     * @param defer_resize Whether to wait for motion before starting a resize.
      * @return The action which needs to be carried out in response to this
      *  event.
      */
-    action_response_t handle_press_event(uint32_t button, bool pressed = true);
+    action_response_t handle_press_event(uint32_t button, bool pressed = true,
+        bool defer_resize = false);
 
     /**
      * Handle axis event.
@@ -180,6 +182,7 @@ class pixdecor_layout_t
     wf::geometry_t cached_titlebar;
 
     bool is_grabbed = false;
+    uint32_t grabbed_resize_edges = 0;
     /* Position where the grab has started */
     wf::point_t grab_origin;
     /* Last position of the input */

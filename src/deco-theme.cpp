@@ -71,6 +71,11 @@ int pixdecor_theme_t::get_font_height_px()
 
 int pixdecor_theme_t::get_title_height()
 {
+    return get_title_height(tiled_edges);
+}
+
+int pixdecor_theme_t::get_title_height(uint32_t tiled_edges)
+{
     int height = get_font_height_px();
     height *= 3;
     height /= 2;
@@ -93,6 +98,11 @@ int pixdecor_theme_t::get_title_height()
 
 /** @return The available border for resizing */
 int pixdecor_theme_t::get_border_size() const
+{
+    return get_border_size(tiled_edges);
+}
+
+int pixdecor_theme_t::get_border_size(uint32_t tiled_edges) const
 {
     return (!maximized_borders && (tiled_edges == wf::TILED_EDGES_ALL)) ? 0 : border_size;
 }

@@ -34,8 +34,10 @@ class pixdecor_theme_t
     int get_font_height_px();
     /** @return The available height for displaying the title */
     int get_title_height();
+    int get_title_height(uint32_t tiled_edges);
     /** @return The available border for rendering */
     int get_border_size() const;
+    int get_border_size(uint32_t tiled_edges) const;
     /** @return The available border for resizing */
     int get_input_size() const;
     /** @return The decoration color */
