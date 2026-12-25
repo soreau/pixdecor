@@ -173,6 +173,10 @@
 					<_name>Neon rings</_name>
 				</desc>
 				<desc>
+					<value>matrix</value>
+					<_name>Matrix</_name>
+				</desc>
+				<desc>
 					<value>deco</value>
 					<_name>Deco</_name>
 				</desc>
