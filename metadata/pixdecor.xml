@@ -261,6 +261,8 @@
 				<default>500</default>
 				<min>0</min>
 			</option>
+            <option name="button_size_mode" type="string"><_short>Button Image Size Mode</_short><_long>Auto fits button images to the titlebar height, keeping a small vertical margin. Manual applies Button Image Scale to the image's natural size.</_long><default>auto</default><desc><value>auto</value><_name>Auto (fit titlebar)</_name></desc><desc><value>manual</value><_name>Manual (scale)</_name></desc></option>
+            <option name="button_image_scale" type="double"><_short>Button Image Scale</_short><_long>Scale applied to the button image's natural size. Used only when the size mode is manual.</_long><default>1.0</default><min>0.05</min><max>8.0</max></option>
 			<option name="button_minimize_image" type="string">
 				<_short>Button Minimize Image</_short>
 				<_long>The png image to use for the minimize button.</_long>

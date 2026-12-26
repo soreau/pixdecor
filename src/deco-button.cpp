@@ -3,6 +3,8 @@
 #include <wayfire/opengl.hpp>
 #include <wayfire/plugins/common/cairo-util.hpp>
 #include <stdlib.h>
+#include <algorithm>
+#include <string>
 
 #define NORMAL   1.0
 #define HOVERED  0.0
@@ -18,6 +20,7 @@ button_t::button_t(pixdecor_theme_t& t, std::function<void()> damage) :
 wf::dimensions_t button_t::set_button_type(button_type_t type, double output_scale)
 {
     this->type = type;
+    this->last_output_scale = output_scale;
     this->hover.animate(NORMAL, NORMAL);
     auto size = update_texture(output_scale);
     add_idle_damage();
@@ -65,6 +68,18 @@ void button_t::set_pressed(bool is_pressed)
     add_idle_damage();
 }
 
+void button_t::set_active(bool is_active)
+{
+    if (this->active == is_active)
+    {
+        return;
+    }
+
+    this->active = is_active;
+    update_texture(this->last_output_scale);
+    add_idle_damage();
+}
+
 void button_t::render(const wf::scene::render_instruction_t& data, wf::geometry_t geometry)
 {
     if (this->hover.running())
@@ -91,10 +106,28 @@ void button_t::render(const wf::scene::render_instruction_t& data, wf::geometry_
 
 wf::dimensions_t button_t::update_texture(double output_scale)
 {
+    wf::option_wrapper_t<std::string> button_size_mode{"pixdecor/button_size_mode"};
+    wf::option_wrapper_t<double> button_image_scale{"pixdecor/button_image_scale"};
+
+    const int base_size = (theme.get_font_height_px() >= LARGE_ICON_THRESHOLD) ? 26 : 18;
+    const int title_height = theme.get_title_height();
+
+    /* Auto mode: fit the image inside the titlebar, leaving a small margin
+     * above and below. Manual mode: the image's natural size times the scale. */
+    double target_height = 0.0;
+    if ((title_height > 0) && (std::string(button_size_mode) == "auto"))
+    {
+        target_height = std::max(1, title_height - 2 * AUTO_BUTTON_VERTICAL_INSET);
+    }
+
     pixdecor_theme_t::button_state_t state = {
-        .width  = 1.0 * (theme.get_font_height_px() >= LARGE_ICON_THRESHOLD ? 26 : 18),
-        .height = 1.0 * (theme.get_font_height_px() >= LARGE_ICON_THRESHOLD ? 26 : 18),
+        .width  = 1.0 * base_size,
+        .height = 1.0 * base_size,
         .border = 1.0,
+        .auto_size = std::string(button_size_mode) == "auto",
+        .target_height = target_height,
+        .scale = std::max(0.05, double(button_image_scale)),
+        .active = this->active,
     };
 
     auto surfaces = theme.get_button_surface(type, state, output_scale);
