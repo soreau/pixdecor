@@ -169,6 +169,9 @@ class pixdecor_layout_t
 
     void set_maximize(bool state);
 
+    /** Apply the view's focus state to every button (state-sheet layer selection) */
+    void set_active(bool active);
+
   private:
     const int titlebar_size;
     const int border_size;

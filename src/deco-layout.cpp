@@ -704,6 +704,18 @@ void pixdecor_layout_t::set_maximize(bool state)
     maximized = state;
 }
 
+void pixdecor_layout_t::set_active(bool active)
+{
+    for (auto& area : layout_areas)
+    {
+        if (area->get_type() == DECORATION_AREA_BUTTON)
+        {
+            area->as_button().set_active(active);
+        }
+    }
+}
+
+
 void pixdecor_layout_t::handle_focus_lost()
 {
     grabbed_resize_edges = 0;

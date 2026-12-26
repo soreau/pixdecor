@@ -7,6 +7,8 @@
 #define MIN_RESIZE_HANDLE_SIZE 5
 #define LARGE_ICON_THRESHOLD 20
 #define MIN_BAR_HEIGHT 20
+/* Logical pixels left above and below an auto-sized button image in the titlebar. */
+#define AUTO_BUTTON_VERTICAL_INSET 0
 
 namespace wf
 {
@@ -68,12 +70,20 @@ class pixdecor_theme_t
 
     struct button_state_t
     {
-        /** Button width */
+        /** Button width; generated buttons and fallback size */
         double width;
-        /** Button height */
+        /** Button height; generated buttons and fallback size */
         double height;
         /** Button outline size */
         double border;
+        /** Fit the image to target_height (auto) or scale it by scale (manual) */
+        bool auto_size;
+        /** Logical height the button image is fitted to in auto mode; <= 0 keeps the natural height */
+        double target_height;
+        /** Scale applied to the image's natural size in manual mode */
+        double scale;
+        /** Whether the view is focused; selects the active/inactive layer of a state sheet */
+        bool active;
     };
 
     /** background effects */

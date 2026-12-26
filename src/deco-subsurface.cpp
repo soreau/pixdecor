@@ -648,9 +648,11 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
             const bool visible  = !state.fullscreen;
             const auto new_size = visible ? wf::dimensions(state.geometry) : wf::dimensions_t{0, 0};
             const int shadow    = get_shadow_radius(state);
-            if (!frame_dirty && (size.width == new_size.width) && (size.height == new_size.height) &&
+            const bool activated = view->activated;
+                if (!frame_dirty && (size.width == new_size.width) && (size.height == new_size.height) &&
                 (current_thickness == state.margins.left) && (current_titlebar == state.margins.top) &&
                 (current_shadow_radius == shadow) && (current_tiled_edges == state.tiled_edges))
+
             {
                 return;
             }
@@ -669,6 +671,7 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
                 layout.set_maximize(state.tiled_edges && !maximized_shadows);
                 const bool allow_resize = state.tiled_edges != wf::TILED_EDGES_ALL;
                 layout.resize(size.width, size.height, compute_scale(), allow_resize);
+                layout.set_active(activated);
                 cached_region = layout.calculate_region();
             } else
             {
@@ -698,6 +701,7 @@ simple_decorator_t::simple_decorator_t(wayfire_toplevel_view view)
 
     on_view_activated = [=] (auto)
     {
+        deco->layout.set_active(view->activated);
         if (view->toplevel()->current().mapped)
         {
             wf::scene::damage_node(deco, deco->get_bounding_box());

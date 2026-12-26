@@ -67,6 +67,12 @@ class button_t
     void set_pressed(bool is_pressed);
 
     /**
+     * Set whether the view owning the button is focused. Selects the
+     * active or inactive layer when the image is a state sheet.
+     */
+    void set_active(bool is_active);
+
+    /**
      * Render the button on the given framebuffer at the given coordinates.
      * Precondition: set_button_type() has been called, otherwise result is no-op
      *
@@ -86,6 +92,7 @@ class button_t
     wf::owned_texture_t button_texture;
     wf::owned_texture_t button_texture_hovered;
     bool active = false;
+    double last_output_scale = 1.0;
     wf::geometry_t geometry;
 
     /* Whether the button is currently being hovered */
