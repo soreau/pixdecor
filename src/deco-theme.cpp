@@ -145,8 +145,9 @@ void pixdecor_theme_t::render_background(const wf::scene::render_instruction_t& 
         {
             wf::gles::for_each_scissor_rect(data.target, data.damage, [=] ()
             {
-                OpenGL::render_rectangle(rectangle, get_decor_color(active),
-                    wf::gles::render_target_orthographic_projection(data.target));
+                OpenGL::render_rectangle(data.target.aligned_geometry_from_geometry_box(rectangle),
+                    get_decor_color(active),
+                    wf::gles::render_target_aligned_orthographic_projection(data.target));
             });
         });
     } else
