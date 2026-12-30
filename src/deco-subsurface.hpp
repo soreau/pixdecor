@@ -38,6 +38,10 @@ class simple_decorator_t : public wf::custom_data_t
 {
     wayfire_toplevel_view view;
     std::shared_ptr<simple_decoration_node_t> deco;
+    std::shared_ptr<class client_clip_t> clip;
+    void remove_clip();
+    wf::wl_idle_call after_map;
+    wf::signal::connection_t<wf::view_mapped_signal> on_mapped;
 
     wf::signal::connection_t<wf::view_activated_state_signal> on_view_activated;
 
