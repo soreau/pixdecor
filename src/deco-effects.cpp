@@ -28,6 +28,7 @@
  */
 
 
+#include <cmath>
 #include <wayfire/debug.hpp>
 #include <wayfire/render.hpp>
 
@@ -1675,7 +1676,7 @@ layout(location = 2) uniform int border_size;
 layout(location = 5) uniform int width;
 layout(location = 6) uniform int height;
 layout(location = 7) uniform int corner_radius;
-layout(location = 8) uniform int shadow_radius;
+layout(location = 8) uniform int shadow_padding;
 layout(location = 9) uniform vec4 shadow_color;
 
 void main() {
@@ -1690,65 +1691,65 @@ void main() {
     vec4 c = shadow_color;
     vec4 m = vec4(0.0);
     vec4 s;
-    float diffuse = 1.0 / float(shadow_radius == 0 ? 1 : shadow_radius);
+    float diffuse = 2.0 / float(max(shadow_padding, 2));
     // left
-    if (pos.x < shadow_radius * 2 && pos.y >= shadow_radius * 2 && pos.y <= height - shadow_radius * 2)
+    if (pos.x < shadow_padding && pos.y >= shadow_padding && pos.y <= height - shadow_padding)
     {
-        d = distance(vec2(float(shadow_radius * 2), float(pos.y)), vec2(pos));
+        d = distance(vec2(float(shadow_padding), float(pos.y)), vec2(pos));
         imageStore(out_tex, pos, mix(c, m, 1.0 - exp(-pow(d * diffuse, 2.0))));
     }
     // top left corner
-    if (pos.x < shadow_radius * 2 + corner_radius && pos.y < shadow_radius * 2 + corner_radius)
+    if (pos.x < shadow_padding + corner_radius && pos.y < shadow_padding + corner_radius)
     {
-        d = distance(vec2(float(shadow_radius * 2 + corner_radius)), vec2(pos)) - float(corner_radius);
+        d = distance(vec2(float(shadow_padding + corner_radius)), vec2(pos)) - float(corner_radius);
         s = mix(c, m, 1.0 - exp(-pow(d * diffuse, 2.0)));
         c = imageLoad(in_tex, pos);
-        d = distance(vec2(float(shadow_radius * 2 + corner_radius)), vec2(pos));
+        d = distance(vec2(float(shadow_padding + corner_radius)), vec2(pos));
         imageStore(out_tex, pos, mix(c, s, clamp(d - float(corner_radius), 0.0, 1.0)));
     }
     // bottom left corner
-    if (pos.x < (shadow_radius * 2 + corner_radius) && pos.y > height - (shadow_radius * 2 + corner_radius))
+    if (pos.x < (shadow_padding + corner_radius) && pos.y > height - (shadow_padding + corner_radius))
     {
-        d = distance(vec2(float((shadow_radius * 2 + corner_radius)), float((height - 1) - (shadow_radius * 2 + corner_radius))), vec2(pos)) - float(corner_radius);
+        d = distance(vec2(float((shadow_padding + corner_radius)), float((height - 1) - (shadow_padding + corner_radius))), vec2(pos)) - float(corner_radius);
         s = mix(c, m, 1.0 - exp(-pow(d * diffuse, 2.0)));
         c = imageLoad(in_tex, pos);
-        d = distance(vec2(float((shadow_radius * 2 + corner_radius)), float((height - 1) - (shadow_radius * 2 + corner_radius))), vec2(pos));
+        d = distance(vec2(float((shadow_padding + corner_radius)), float((height - 1) - (shadow_padding + corner_radius))), vec2(pos));
         imageStore(out_tex, pos, mix(c, s, clamp(d - float(corner_radius), 0.0, 1.0)));
     }
     // top
-    if (pos.x >= shadow_radius * 2 + corner_radius && pos.x <= width - shadow_radius * 2 + corner_radius && pos.y < shadow_radius * 2)
+    if (pos.x >= shadow_padding + corner_radius && pos.x <= width - shadow_padding + corner_radius && pos.y < shadow_padding)
     {
-        d = distance(vec2(float(pos.x), float(shadow_radius * 2)), vec2(pos));
+        d = distance(vec2(float(pos.x), float(shadow_padding)), vec2(pos));
         imageStore(out_tex, pos, mix(c, m, 1.0 - exp(-pow(d * diffuse, 2.0))));
     }
     // right
-    if (pos.x > (width - 1) - shadow_radius * 2 && pos.y >= shadow_radius * 2 && pos.y <= (height - 1) - shadow_radius * 2)
+    if (pos.x > (width - 1) - shadow_padding && pos.y >= shadow_padding && pos.y <= (height - 1) - shadow_padding)
     {
-        d = distance(vec2(float((width - 1) - shadow_radius * 2), float(pos.y)), vec2(pos));
+        d = distance(vec2(float((width - 1) - shadow_padding), float(pos.y)), vec2(pos));
         imageStore(out_tex, pos, mix(c, m, 1.0 - exp(-pow(d * diffuse, 2.0))));
     }
     // top right corner
-    if (pos.x > width - (shadow_radius * 2 + corner_radius) && pos.y < (shadow_radius * 2 + corner_radius))
+    if (pos.x > width - (shadow_padding + corner_radius) && pos.y < (shadow_padding + corner_radius))
     {
-        d = distance(vec2(float((width - 1) - (shadow_radius * 2 + corner_radius)), float((shadow_radius * 2 + corner_radius))), vec2(pos)) - float(corner_radius);
+        d = distance(vec2(float((width - 1) - (shadow_padding + corner_radius)), float((shadow_padding + corner_radius))), vec2(pos)) - float(corner_radius);
         s = mix(c, m, 1.0 - exp(-pow(d * diffuse, 2.0)));
         c = imageLoad(in_tex, pos);
-        d = distance(vec2(float((width - 1) - (shadow_radius * 2 + corner_radius)), float((shadow_radius * 2 + corner_radius))), vec2(pos));
+        d = distance(vec2(float((width - 1) - (shadow_padding + corner_radius)), float((shadow_padding + corner_radius))), vec2(pos));
         imageStore(out_tex, pos, mix(c, s, clamp(d - float(corner_radius), 0.0, 1.0)));
     }
     // bottom right corner
-    if (pos.x > (width - 1) - (shadow_radius * 2 + corner_radius) && pos.y > (height - 1) - (shadow_radius * 2 + corner_radius))
+    if (pos.x > (width - 1) - (shadow_padding + corner_radius) && pos.y > (height - 1) - (shadow_padding + corner_radius))
     {
-        d = distance(vec2(float((width - 1) - (shadow_radius * 2 + corner_radius)), float((height - 1) - (shadow_radius * 2 + corner_radius))), vec2(pos)) - float(corner_radius);
+        d = distance(vec2(float((width - 1) - (shadow_padding + corner_radius)), float((height - 1) - (shadow_padding + corner_radius))), vec2(pos)) - float(corner_radius);
         s = mix(c, m, 1.0 - exp(-pow(d * diffuse, 2.0)));
         c = imageLoad(in_tex, pos);
-        d = distance(vec2(float((width - 1) - (shadow_radius * 2 + corner_radius)), float((height - 1) - (shadow_radius * 2 + corner_radius))), vec2(pos));
+        d = distance(vec2(float((width - 1) - (shadow_padding + corner_radius)), float((height - 1) - (shadow_padding + corner_radius))), vec2(pos));
         imageStore(out_tex, pos, mix(c, s, clamp(d - float(corner_radius), 0.0, 1.0)));
     }
     // bottom
-    if (pos.x >= (shadow_radius * 2 + corner_radius) && pos.x <= (width - 1) - (shadow_radius * 2 + corner_radius) && pos.y > (height - 1) - shadow_radius * 2)
+    if (pos.x >= (shadow_padding + corner_radius) && pos.x <= (width - 1) - (shadow_padding + corner_radius) && pos.y > (height - 1) - shadow_padding)
     {
-        d = distance(vec2(float(pos.x), float((height - 1) - shadow_radius * 2)), vec2(pos));
+        d = distance(vec2(float(pos.x), float((height - 1) - shadow_padding)), vec2(pos));
         imageStore(out_tex, pos, mix(c, m, 1.0 - exp(-pow(d * diffuse, 2.0))));
     }
 }
@@ -2413,7 +2414,7 @@ void smoke_t::recreate_textures(wf::geometry_t rectangle)
 
 void smoke_t::step_effect(const wf::scene::render_instruction_t& data, wf::geometry_t rectangle,
     bool ink, wf::pointf_t p, wf::color_t decor_color, wf::color_t shadow_color, wf::color_t effect_color,
-    int title_height, int border_size, int shadow_radius)
+    int title_height, int border_size, int shadow_radius, double scale)
 {
     bool smoke = (std::string(effect_type) == "smoke") || (std::string(effect_type) == "ink");
     if ((rectangle.width <= 0) || (rectangle.height <= 0))
@@ -2421,7 +2422,18 @@ void smoke_t::step_effect(const wf::scene::render_instruction_t& data, wf::geome
         return;
     }
 
-    double radius = shadow_radius;
+    // Compute shaders use texture pixels. Round the cumulative insets once,
+    // including the full shadow padding, which may be an odd number of pixels.
+    auto pixels = [scale] (double logical)
+    {
+        return int(std::round(logical * scale));
+    };
+
+    rectangle.width  = std::max(1, pixels(rectangle.width));
+    rectangle.height = std::max(1, pixels(rectangle.height));
+    const int top = pixels(title_height + border_size + 2 * shadow_radius);
+    const int border  = pixels(border_size + 2 * shadow_radius);
+    const int padding = pixels(2 * shadow_radius);
     int diffuse_iterations = 2;
 
     wf::gles::run_in_context([&]
@@ -2439,18 +2451,14 @@ void smoke_t::step_effect(const wf::scene::render_instruction_t& data, wf::geome
         GL_CALL(glBindTexture(GL_TEXTURE_2D, texture));
         GL_CALL(glBindImageTexture(0, texture, 0, GL_FALSE, 0, GL_READ_WRITE, GL_RGBA32F));
 
-        const wf::geometry_t nonshadow_rect = wf::geometry_t{
-            radius* 2,
-            radius * 2,
-            rectangle.width - 4 * radius,
-            rectangle.height - 4 * radius
+        const wf::geometry_t nonshadow_rect = {
+            double(padding), double(padding),
+            rectangle.width - 2 * padding, rectangle.height - 2 * padding
         };
 
-        wf::geometry_t inner_part = {
-            border_size + radius * 2,
-            title_height + border_size + radius * 2,
-            rectangle.width - border_size * 2 - radius * 4,
-            rectangle.height - border_size * 2 - title_height - radius * 4,
+        const wf::geometry_t inner_part = {
+            double(border), double(top),
+            rectangle.width - 2 * border, rectangle.height - top - border
         };
 
         wf::region_t border_region = wf::to_integer_box(nonshadow_rect);
@@ -2460,7 +2468,7 @@ void smoke_t::step_effect(const wf::scene::render_instruction_t& data, wf::geome
 
         if (smoke)
         {
-            wf::point_t point{int(p.x), int(p.y)};
+            wf::point_t point{int(p.x * scale), int(p.y * scale)};
             if ((p.x == FLT_MIN) || (p.y == FLT_MIN))
             {
                 point.x = point.y = INT_MIN;
@@ -2485,19 +2493,19 @@ void smoke_t::step_effect(const wf::scene::render_instruction_t& data, wf::geome
             GL_CALL(glBindTexture(GL_TEXTURE_2D, b1d));
             GL_CALL(glBindImageTexture(6, b1d, 0, GL_FALSE, 0, GL_READ_WRITE, GL_R32F));
 
-            if ((point.x >= radius) && (point.y >= radius))
+            if ((point.x >= padding / 2) && (point.y >= padding / 2))
             {
                 GL_CALL(glUseProgram(motion_program));
                 // upload stuff
-                GL_CALL(glUniform1i(1, title_height + border_size + radius * 2));
-                GL_CALL(glUniform1i(2, border_size + radius * 2));
+                GL_CALL(glUniform1i(1, top));
+                GL_CALL(glUniform1i(2, border));
                 GL_CALL(glUniform1i(3, point.x));
                 GL_CALL(glUniform1i(4, point.y));
                 GL_CALL(glUniform1i(5, rectangle.width));
                 GL_CALL(glUniform1i(6, rectangle.height));
                 GL_CALL(glUniform1i(7, random()));
                 GL_CALL(glUniform1i(8, random()));
-                GL_CALL(glUniform1i(9, radius * 2));
+                GL_CALL(glUniform1i(9, padding));
                 GL_CALL(glDispatchCompute(1, 1, 1));
                 GL_CALL(glMemoryBarrier(GL_TEXTURE_FETCH_BARRIER_BIT));
             }
@@ -2547,14 +2555,15 @@ void smoke_t::step_effect(const wf::scene::render_instruction_t& data, wf::geome
                 dispatch_region(border_region);
             } else
             {
-                GL_CALL(glUniform1i(1, title_height + border_size + radius * 2));
-                GL_CALL(glUniform1i(2, border_size + radius * 2));
+                GL_CALL(glUniform1i(1, top));
+                GL_CALL(glUniform1i(2, border));
                 GL_CALL(glUniform1i(5, rectangle.width));
                 GL_CALL(glUniform1i(6, rectangle.height));
-                GL_CALL(glUniform1i(7, radius * 2));
+                GL_CALL(glUniform1i(7, padding));
                 GL_CALL(glUniform1f(9,
                     effect_animate ? ((wf::get_current_time() & 0x5FFFFFFF) / 30.0) : 0.0));
-                GL_CALL(glDispatchCompute(rectangle.width / 15, rectangle.height / 15, 1));
+                GL_CALL(glDispatchCompute(round_up_div(rectangle.width, 16),
+                    round_up_div(rectangle.height, 16), 1));
                 GL_CALL(glMemoryBarrier(GL_TEXTURE_FETCH_BARRIER_BIT));
             }
         } else if (!smoke && (std::string(overlay_engine) != "none"))
@@ -2574,17 +2583,17 @@ void smoke_t::step_effect(const wf::scene::render_instruction_t& data, wf::geome
             (std::string(overlay_engine) == "beveled_glass"))
         {
             GL_CALL(glUseProgram(render_overlay_program));
-            GL_CALL(glUniform1i(1, title_height + border_size + radius * 2));
-            GL_CALL(glUniform1i(2, border_size + radius * 2));
+            GL_CALL(glUniform1i(1, top));
+            GL_CALL(glUniform1i(2, border));
             GL_CALL(glUniform1i(5, rectangle.width));
             GL_CALL(glUniform1i(6, rectangle.height));
-            GL_CALL(glUniform1i(7, rounded_corner_radius));
+            GL_CALL(glUniform1i(7, pixels(rounded_corner_radius)));
             if (std::string(overlay_engine) == "rounded_corners")
             {
                 GLfloat shadow_color_f[4] =
                 {GLfloat(shadow_color.r), GLfloat(shadow_color.g),
                     GLfloat(shadow_color.b), GLfloat(shadow_color.a)};
-                GL_CALL(glUniform1i(8, radius));
+                GL_CALL(glUniform1i(8, padding));
                 GL_CALL(glUniform4fv(9, 1, shadow_color_f));
             }
 
@@ -2601,8 +2610,9 @@ void smoke_t::render_effect(const wf::scene::render_instruction_t& data, wf::geo
 {
     data.pass->custom_gles_subpass(data.target, [&]
     {
-        OpenGL::render_transformed_texture(wf::gles_texture_t{texture}, rectangle,
-            wf::gles::render_target_orthographic_projection(data.target), glm::vec4{1},
+        OpenGL::render_transformed_texture(wf::gles_texture_t{texture},
+            data.target.aligned_geometry_from_geometry_box(rectangle),
+            wf::gles::render_target_aligned_orthographic_projection(data.target), glm::vec4{1},
             OpenGL::TEXTURE_TRANSFORM_INVERT_Y | OpenGL::RENDER_FLAG_CACHED);
 
         wf::gles::for_each_scissor_rect(data.target, data.damage, [=] ()

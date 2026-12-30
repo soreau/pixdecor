@@ -78,7 +78,8 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
         }
     };
 
-    // Textures follow the view's assigned output. Detached views use scale 1.
+    // Use one texture scale per view so spanning two outputs does not
+    // repeatedly reallocate the textures and reset the smoke simulation.
     double compute_scale() const
     {
         if (auto view = _view.lock())
@@ -447,7 +448,7 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
                     self->current_cursor_position, self->theme.get_decor_color(activated),
                     self->theme.get_shadow_color(activated), effect_color,
                     self->theme.get_title_height(), self->theme.get_border_size(),
-                    self->current_shadow_radius);
+                    self->current_shadow_radius, self->compute_scale());
             }
 
             self->render_region(data, offset);

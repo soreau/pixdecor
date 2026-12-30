@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cmath>
 #include <wayfire/output.hpp>
 #include <wayfire/opengl.hpp>
 #include <wayfire/core.hpp>
@@ -80,10 +81,11 @@ class pixdecor_shade : public wf::scene::view_2d_transformer_t
         void render(const wf::scene::render_instruction_t& data)
         {
             auto src_box = self->get_children_bounding_box();
-            gl_geometry src_geometry = {float(src_box.x), float(src_box.y),
-                float(src_box.x + src_box.width), float(src_box.y + src_box.height)};
+            const auto aligned = data.target.aligned_geometry_from_geometry_box(src_box);
+            gl_geometry src_geometry = {float(aligned.x), float(aligned.y),
+                float(aligned.x + aligned.width), float(aligned.y + aligned.height)};
             auto src_tex = wf::scene::transformer_render_instance_t<transformer_base_node_t>::get_texture(
-                1.0);
+                data.target.scale);
             auto shade_region = data.damage;
             int height    = src_box.height;
             int kept_top  = self->get_kept_top();
@@ -92,7 +94,8 @@ class pixdecor_shade : public wf::scene::view_2d_transformer_t
             src_box.height *= 1.0 -
                 (self->progression.shade *
                     ((src_box.height - titlebar) / float(src_box.height)));
-            auto progress_height = src_box.height;
+            const float offset = std::round((height - src_box.height) * data.target.scale) /
+                data.target.scale;
             shade_region &= src_box;
             wf::gles::run_in_context([&]
             {
@@ -102,9 +105,10 @@ class pixdecor_shade : public wf::scene::view_2d_transformer_t
                     wf::gles::for_each_scissor_rect(data.target, shade_region, [=] ()
                     {
                         OpenGL::render_transformed_texture(wf::gles_texture_t{src_tex},
-                        {src_geometry.x1, src_geometry.y1 - float(height - progress_height), src_geometry.x2,
-                            src_geometry.y2 - float(height - progress_height)}, {},
-                            wf::gles::render_target_orthographic_projection(data.target), glm::vec4(1.0), 0);
+                        {src_geometry.x1, src_geometry.y1 - offset, src_geometry.x2,
+                            src_geometry.y2 - offset}, {},
+                            wf::gles::render_target_aligned_orthographic_projection(data.target),
+                            glm::vec4(1.0), 0);
                     });
                 });
 
@@ -117,7 +121,8 @@ class pixdecor_shade : public wf::scene::view_2d_transformer_t
                     wf::gles::for_each_scissor_rect(data.target, shade_region, [=] ()
                     {
                         OpenGL::render_transformed_texture(wf::gles_texture_t{src_tex}, src_geometry, {},
-                            wf::gles::render_target_orthographic_projection(data.target), glm::vec4(1.0), 0);
+                            wf::gles::render_target_aligned_orthographic_projection(data.target),
+                            glm::vec4(1.0), 0);
                     });
                 });
             });
