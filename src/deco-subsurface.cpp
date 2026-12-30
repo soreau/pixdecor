@@ -39,6 +39,7 @@ namespace wf
 namespace pixdecor
 {
 wf::option_wrapper_t<wf::color_t> effect_color{"pixdecor/effect_color"};
+wf::option_wrapper_t<int> inner_corner_radius{"pixdecor/inner_corner_radius"};
 wf::option_wrapper_t<int> shadow_radius{"pixdecor/shadow_radius"};
 wf::option_wrapper_t<std::string> titlebar_opt{"pixdecor/titlebar"};
 wf::option_wrapper_t<int> csd_titlebar_height{"pixdecor/csd_titlebar_height"};
@@ -180,6 +181,7 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
     pixdecor_theme_t theme;
     pixdecor_layout_t layout;
     wf::regionf_t cached_region;
+    wf::regionf_t inner_corners;
 
     wf::dimensions_t size = {0, 0};
 
@@ -365,6 +367,14 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
             const double r   = current_shadow_radius * 2 -
                 (MIN_RESIZE_HANDLE_SIZE - std::min(border, MIN_RESIZE_HANDLE_SIZE));
             const auto local = at - wf::pointf_t{get_offset()};
+            // The corner wedges are visual only. Keep input in the client.
+            if ((theme.smoke.inner_radius > 0) && (local.x >= current_thickness) &&
+                (local.y >= current_titlebar) && (local.x < size.width - current_thickness) &&
+                (local.y < size.height - current_thickness))
+            {
+                return {};
+            }
+
             auto g = state.geometry;
             g.x = g.y = 0;
             g   = wf::expand_geometry_by_margins(g, wf::decoration_margins_t{-r, -r, -r, -r});
@@ -670,6 +680,30 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
                 const bool allow_resize = state.tiled_edges != wf::TILED_EDGES_ALL;
                 layout.resize(size.width, size.height, compute_scale(), allow_resize);
                 cached_region = layout.calculate_region();
+                inner_corners.clear();
+                theme.smoke.inner_radius = 0;
+                if ((inner_corner_radius > 0) && (theme.get_border_size() > 0) &&
+                    (std::string(overlay_engine) == "rounded_corners"))
+                {
+                    const int r = std::min({int(inner_corner_radius),
+                        int(size.width / 2) - current_thickness,
+                        int(size.height - current_titlebar - current_thickness) / 2});
+                    if (r > 0)
+                    {
+                        theme.smoke.inner_radius = r;
+                        for (double x : {double(current_thickness),
+                             double(size.width - current_thickness - r)})
+                        {
+                            for (double y : {double(current_titlebar),
+                                 double(size.height - current_thickness - r)})
+                            {
+                                inner_corners |= wf::geometry_t{x, y, double(r), double(r)};
+                            }
+                        }
+
+                        cached_region |= inner_corners;
+                    }
+                }
             } else
             {
                 cached_region.clear();
@@ -688,12 +722,72 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
     }
 };
 
+// Keep the normal surface rendering path, but exclude the fully covered
+// corner pixels. The frame shader blends the fractional edge over the client.
+class client_clip_t : public wf::scene::transformer_base_node_t
+{
+  public:
+    wf::regionf_t cutout;
+    wf::dimensionsf_t size{};
+    int radius = 0;
+    client_clip_t() : transformer_base_node_t(false)
+    {}
+
+    class instance_t : public wf::scene::transformer_render_instance_t<client_clip_t>
+    {
+      public:
+        using transformer_render_instance_t::transformer_render_instance_t;
+
+        void schedule_instructions(std::vector<wf::scene::render_instruction_t>& instructions,
+            const wf::render_target_t& target, wf::regionf_t& damage) override
+        {
+            auto excluded = damage & self->cutout;
+            damage ^= excluded;
+            for (auto& child : children)
+            {
+                child->schedule_instructions(instructions, target, damage);
+            }
+
+            damage |= excluded;
+        }
+    };
+
+    void gen_render_instances(std::vector<wf::scene::render_instance_uptr>& instances,
+        wf::scene::damage_callback push_damage, wf::output_t *output) override
+    {
+        instances.push_back(std::make_unique<instance_t>(this, push_damage, output));
+    }
+};
+
+void simple_decorator_t::remove_clip()
+{
+    if (clip)
+    {
+        auto root     = view->get_surface_root_node();
+        auto children = clip->get_children();
+        clip->set_children_list({});
+        wf::scene::remove_child(clip);
+        for (auto it = children.rbegin(); it != children.rend(); ++it)
+        {
+            wf::scene::add_front(root, *it);
+        }
+
+        clip.reset();
+    }
+}
+
 simple_decorator_t::simple_decorator_t(wayfire_toplevel_view view)
 {
     this->view = view;
     deco = std::make_shared<simple_decoration_node_t>(view);
     wf::scene::add_back(view->get_surface_root_node(), deco);
 
+    // The client surface can be attached after the first transaction.
+    on_mapped = [this] (auto)
+    {
+        after_map.run_once([this] { update_decoration_size(); });
+    };
+    view->connect(&on_mapped);
     view->connect(&on_view_activated);
 
     on_view_activated = [=] (auto)
@@ -707,6 +801,7 @@ simple_decorator_t::simple_decorator_t(wayfire_toplevel_view view)
 
 simple_decorator_t::~simple_decorator_t()
 {
+    remove_clip();
     wf::scene::remove_child(deco);
     deco.reset();
 }
@@ -729,6 +824,63 @@ void simple_decorator_t::recreate_frame()
 void simple_decorator_t::update_decoration_size()
 {
     deco->update_decoration_size();
+    const int r = deco->theme.smoke.inner_radius;
+    if (!r || !view->is_mapped() || view->toplevel()->current().fullscreen)
+    {
+        remove_clip();
+    } else
+    {
+        if (!clip)
+        {
+            auto root     = view->get_surface_root_node();
+            auto children = root->get_children();
+            children.erase(std::remove(children.begin(), children.end(), deco), children.end());
+            if (children.empty())
+            {
+                update_shadow_margins();
+                return;
+            }
+
+            for (auto& child : children)
+            {
+                wf::scene::remove_child(child);
+            }
+
+            clip = std::make_shared<client_clip_t>();
+            clip->set_children_list(children);
+            // Keep the decoration above opaque surfaces.
+            wf::scene::add_back(root, clip);
+        }
+
+        const auto& m  = view->toplevel()->current().margins;
+        const double w = deco->size.width - m.left - m.right;
+        const double h = deco->size.height - m.top - m.bottom;
+        if ((clip->radius == r) && (clip->size.width == w) && (clip->size.height == h))
+        {
+            update_shadow_margins();
+            return;
+        }
+
+        clip->radius = r;
+        clip->size   = {w, h};
+        clip->cutout.clear();
+        for (int y = 0; y < r; y++)
+        {
+            const double dy    = r - y - 0.5;
+            const double inset = std::floor(r + 0.5 - std::sqrt((r + 0.5) * (r + 0.5) - dy * dy));
+            if (inset <= 0)
+            {
+                break;
+            }
+
+            for (double x : {0.0, w - inset})
+            {
+                clip->cutout |= wf::geometry_t{x, double(y), inset, 1};
+                clip->cutout |= wf::geometry_t{x, h - 1 - y, inset, 1};
+            }
+        }
+    }
+
     update_shadow_margins();
 }
 
@@ -819,6 +971,7 @@ void simple_decorator_t::update_animation()
     region |= wf::geometry_t{bbox.x, bbox.y, margins.left, bbox.height};
     region |= wf::geometry_t{bbox.x, bbox.y + bbox.height - margins.bottom, bbox.width, margins.bottom};
     region |= wf::geometry_t{bbox.x + bbox.width - margins.right, bbox.y, margins.right, bbox.height};
+    region |= deco->inner_corners + wf::pointf_t{deco->get_offset()};
     wf::scene::damage_node(deco, region);
 }
 }

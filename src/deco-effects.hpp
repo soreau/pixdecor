@@ -20,6 +20,8 @@ class smoke_t
         advect1_program, advect2_program, render_program, render_overlay_program,
         texture, b0u, b0v, b0d, b1u, b1v, b1d, neural_network_tex;
 
+    OpenGL::program_t frame_program;
+    int frame_border = 0, frame_top = 0;
     int saved_width = -1, saved_height = -1;
 
     wf::option_wrapper_t<std::string> effect_type{"pixdecor/effect_type"};
@@ -28,6 +30,7 @@ class smoke_t
     wf::option_wrapper_t<int> rounded_corner_radius{"pixdecor/rounded_corner_radius"};
 
   public:
+    int inner_radius = 0;
     smoke_t();
     ~smoke_t();
 

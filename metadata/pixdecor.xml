@@ -187,6 +187,13 @@
 				<_long>WARNING: Enabling this option can use lots of system resources. Enables animating and constant repainting of window decorations.</_long>
 				<default>false</default>
 			</option>
+			<option name="inner_corner_radius" type="int">
+				<_short>Inner Corner Radius</_short>
+				<_long>Round the inside edge of the frame with the Rounded Corners overlay. Zero keeps square corners.</_long>
+				<default>0</default>
+				<min>0</min>
+				<max>64</max>
+			</option>
 			<option name="rounded_corner_radius" type="int">
 				<_short>Rounded Corner Radius</_short>
 				<_long>The radius for corners.</_long>

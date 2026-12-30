@@ -57,6 +57,7 @@ class wayfire_pixdecor : public wf::plugin_interface_t
     wf::option_wrapper_t<std::string> effect_type{"pixdecor/effect_type"};
     wf::option_wrapper_t<std::string> overlay_engine{"pixdecor/overlay_engine"};
     wf::option_wrapper_t<bool> effect_animate{"pixdecor/animate"};
+    wf::option_wrapper_t<int> inner_corner_radius{"pixdecor/inner_corner_radius"};
     wf::option_wrapper_t<int> rounded_corner_radius{"pixdecor/rounded_corner_radius"};
     wf::option_wrapper_t<int> shadow_radius{"pixdecor/shadow_radius"};
     wf::option_wrapper_t<wf::color_t> shadow_color{"pixdecor/shadow_color"};
@@ -466,6 +467,7 @@ class wayfire_pixdecor : public wf::plugin_interface_t
                 view->damage();
             }
         });
+        inner_corner_radius.set_callback([=] {recreate_frames();});
         rounded_corner_radius.set_callback([=]
         {
             for (auto& view : wf::get_core().get_all_views())
