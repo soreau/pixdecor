@@ -45,8 +45,8 @@ class simple_decorator_t : public wf::custom_data_t
     void update_colors();
     void effect_updated();
     void recreate_frame();
-    void update_decoration_size();
-    void update_shadow_margins();
+    void update_decoration_size(std::shared_ptr<wf::toplevel_t> toplevel = nullptr);
+    void update_shadow_margins(std::shared_ptr<wf::toplevel_t> toplevel = nullptr);
     simple_decorator_t(wayfire_toplevel_view view);
     ~simple_decorator_t();
     wf::decoration_margins_t get_margins(const wf::toplevel_state_t& state);
