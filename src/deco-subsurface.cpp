@@ -60,6 +60,12 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
     public wf::touch_interaction_t
 {
     std::weak_ptr<wf::toplevel_view_interface_t> _view;
+    public:
+        wayfire_toplevel_view get_view() const
+        {
+            return _view.lock();
+        }
+    
     wf::signal::connection_t<wf::view_title_changed_signal> title_set =
         [=] (wf::view_title_changed_signal *ev)
     {
@@ -634,11 +640,21 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
         }
     }
 
-    void update_decoration_size()
+    void update_decoration_size(std::shared_ptr<wf::toplevel_t> toplevel)
     {
         if (auto view = _view.lock())
         {
-            const auto& state = view->toplevel()->current();
+            if (!toplevel)
+            {
+                toplevel = view->toplevel();
+            }
+
+            if (!toplevel)
+            {
+                return;
+            }
+        
+            const auto& state = toplevel->current();
             if (!state.mapped)
             {
                 layout.handle_focus_lost();
@@ -726,10 +742,10 @@ void simple_decorator_t::recreate_frame()
     deco->recreate_frame();
 }
 
-void simple_decorator_t::update_decoration_size()
+void simple_decorator_t::update_decoration_size(std::shared_ptr<wf::toplevel_t> toplevel)
 {
-    deco->update_decoration_size();
-    update_shadow_margins();
+    deco->update_decoration_size(toplevel);
+    update_shadow_margins(toplevel);
 }
 
 void simple_decorator_t::update_colors()
@@ -788,30 +804,58 @@ wf::decoration_margins_t simple_decorator_t::get_margins(const wf::toplevel_stat
     };
 }
 
-void simple_decorator_t::update_shadow_margins()
+void simple_decorator_t::update_shadow_margins(std::shared_ptr<wf::toplevel_t> toplevel)
 {
-    const auto& state     = view->toplevel()->current();
+    auto locked_view = deco ? deco->get_view() : nullptr;
+    if (!locked_view || !locked_view->is_mapped() || !locked_view->get_transformed_node())
+    {
+        return;
+    }
+
+    if (!toplevel)
+    {
+        toplevel = locked_view->toplevel();
+    }
+
+    if (!toplevel || !toplevel->current().mapped)
+    {
+        return;
+    }
+
+    const auto& state = toplevel->current();
     const double shadow   = get_shadow_thickness();
     double shade_progress = 0.0;
-    if (auto tr = view->get_transformed_node()->get_transformer<pixdecor_shade>(
+    if (auto tr = locked_view->get_transformed_node()->get_transformer<pixdecor_shade>(
         shade_transformer_name))
     {
         shade_progress = tr->progression.shade;
     }
 
-    if (!view->has_data(custom_data_name))
+    if (!locked_view->has_data(custom_data_name))
     {
-        view->store_data(std::make_unique<wf_shadow_margin_t>(), custom_data_name);
+        locked_view->store_data(std::make_unique<wf_shadow_margin_t>(), custom_data_name);
     }
 
-    view->get_data<wf_shadow_margin_t>(custom_data_name)->set_margins(
+    locked_view->get_data<wf_shadow_margin_t>(custom_data_name)->set_margins(
         {shadow, shadow, shadow, shadow +
             (state.geometry.height - shadow - deco->current_titlebar) * shade_progress});
 }
 
 void simple_decorator_t::update_animation()
 {
-    const auto& margins = view->toplevel()->current().margins;
+    auto locked_view = deco ? deco->get_view() : nullptr;
+    if (!locked_view || !locked_view->is_mapped())
+    {
+        return;
+    }
+
+    auto toplevel = locked_view->toplevel();
+    if (!toplevel || !toplevel->current().mapped)
+    {
+        return;
+    }
+
+    const auto& margins = toplevel->current().margins;
     const auto bbox     = deco->get_bounding_box();
 
     wf::regionf_t region;

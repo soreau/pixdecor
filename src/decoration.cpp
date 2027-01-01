@@ -83,7 +83,7 @@ class wayfire_pixdecor : public wf::plugin_interface_t
             {
                 if (auto deco = toplevel->get_data<simple_decorator_t>())
                 {
-                    deco->update_decoration_size();
+                    deco->update_decoration_size(toplevel);
                 }
             }
         }
