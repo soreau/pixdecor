@@ -58,6 +58,11 @@
 				<_long>Font to use for the titlebar. The font size determines the titlebar height.</_long>
 				<default>sans 12</default>
 			</option>
+			<option name="titlebar_height" type="int">
+                <_short>Titlebar Height</_short>
+                <_long>Custom titlebar height in pixels (0 uses font height).</_long>
+                <default>0</default>
+            </option>
 			<option name="fg_color" type="color">
 				<_short>Color when focused</_short>
 				<_long>Color of the window border when it has focus.</_long>

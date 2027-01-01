@@ -13,6 +13,7 @@ namespace pixdecor
 {
 wf::option_wrapper_t<int> border_size{"pixdecor/border_size"};
 wf::option_wrapper_t<std::string> titlebar{"pixdecor/titlebar"};
+wf::option_wrapper_t<int> titlebar_height{"pixdecor/titlebar_height"};
 wf::option_wrapper_t<wf::color_t> fg_color{"pixdecor/fg_color"};
 wf::option_wrapper_t<wf::color_t> bg_color{"pixdecor/bg_color"};
 wf::option_wrapper_t<wf::color_t> fg_text_color{"pixdecor/fg_text_color"};
@@ -76,10 +77,15 @@ int pixdecor_theme_t::get_title_height()
 
 int pixdecor_theme_t::get_title_height(uint32_t tiled_edges)
 {
-    int height = get_font_height_px();
-    height *= 3;
-    height /= 2;
-    height += 8;
+    int height = int(titlebar_height);
+    if (height <= 0)
+    {
+        height = get_font_height_px();
+        height *= 3;
+        height /= 2;
+        height += 8;
+    }
+    
     if (height < MIN_BAR_HEIGHT)
     {
         height = MIN_BAR_HEIGHT;
